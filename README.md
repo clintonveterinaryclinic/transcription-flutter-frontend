@@ -19,6 +19,8 @@ The Dart code for the `.proto` files in `local-dev/proto` is generated into `lib
 ```
 dart run tool/apply_proto.dart
 ```
+It skips `cvc/transcription/backend`, because those requests are only between our servers.
+
 This needs `protoc` on your `PATH`:
 - Ubuntu: `sudo apt install protobuf-compiler`
 - macOS: `brew install protobuf`

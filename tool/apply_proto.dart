@@ -26,9 +26,13 @@ Future<void> main() async {
     );
   }
 
+  // The ones in backend are between our servers, the app can't use them
   final protoFiles = [
     for (final entity in protoDir.listSync(recursive: true))
-      if (entity is File && entity.path.endsWith('.proto')) entity.path,
+      if (entity is File &&
+          entity.path.endsWith('.proto') &&
+          !entity.uri.path.contains('/cvc/transcription/backend/'))
+        entity.path,
   ]..sort();
 
   // Remove the old generated code, so deleted protos don't leave files behind
