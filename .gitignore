@@ -46,3 +46,6 @@ app.*.map.json
 
 # Widget Preview related
 .widget_preview/
+
+# Generated from local-dev/proto by tool/apply_proto.dart
+/lib/generated/
