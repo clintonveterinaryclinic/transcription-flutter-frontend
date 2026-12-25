@@ -1,0 +1,213 @@
+import 'package:material_ui/material_ui.dart';
+
+import '../generated/cvc/transcription/util/problem.pb.dart';
+import '../session.dart';
+import 'problems.dart';
+
+/// An input of a [RequestDialog], for a field of its request
+class RequestInput {
+  const RequestInput(this.field, this.label, {this.value = ''})
+    : isPassword = false,
+      isReadOnly = false;
+
+  /// Only shown, never sent
+  const RequestInput.readOnly(this.field, this.label, {required this.value})
+    : isPassword = false,
+      isReadOnly = true;
+
+  /// Hidden, sent exactly as it was typed, and always sent
+  const RequestInput.password(this.field, this.label)
+    : value = '',
+      isPassword = true,
+      isReadOnly = false;
+
+  final Field field;
+  final String label;
+
+  /// What it starts with
+  final String value;
+
+  final bool isPassword;
+  final bool isReadOnly;
+}
+
+/// Asks for the fields of a request and sends it. Stays open if it doesn't work,
+/// and shows the problems on the inputs they are about.
+class RequestDialog extends StatefulWidget {
+  const RequestDialog({
+    super.key,
+    required this.title,
+    this.message,
+    required this.inputs,
+    required this.submit,
+  });
+
+  final String title;
+  final String? message;
+  final List<RequestInput> inputs;
+
+  /// Sends the request with the inputs that were edited, trimmed. Not called if
+  /// there are none. Throws a [RequestException] if it doesn't work.
+  final Future<void> Function(Map<Field, String> edited) submit;
+
+  /// Completes with true if the request was sent, or null if it was canceled
+  Future<bool?> show(BuildContext context) => showDialog(
+    context: context,
+    // Clicking next to it by accident would lose what they typed
+    barrierDismissible: false,
+    builder: (_) => this,
+  );
+
+  @override
+  State<RequestDialog> createState() => _RequestDialogState();
+}
+
+class _RequestDialogState extends State<RequestDialog> {
+  late final _controllers = {
+    for (final input in widget.inputs)
+      input.field: TextEditingController(text: input.value),
+  };
+
+  bool _saving = false;
+  bool _showPassword = false;
+
+  // What the server said about the inputs. It checks them, so the limits are
+  // only in one place.
+  Map<Field, String> _fieldErrors = const {};
+
+  // Why it didn't work, if it isn't about one of the inputs
+  String? _error;
+
+  @override
+  void dispose() {
+    for (final controller in _controllers.values) {
+      controller.dispose();
+    }
+    super.dispose();
+  }
+
+  void _close([bool? sent]) {
+    // Not if it's already closing, that would close the page behind it
+    if (mounted && ModalRoute.of(context)!.isCurrent) {
+      Navigator.of(context).pop(sent);
+    }
+  }
+
+  Future<void> _save() async {
+    if (_saving) return;
+
+    // Only what was edited, so this can't undo a change that someone else made
+    // to another field in the meantime
+    final edited = <Field, String>{};
+    for (final input in widget.inputs) {
+      final text = _controllers[input.field]!.text;
+      if (input.isPassword) {
+        edited[input.field] = text;
+      } else if (text.trim() != input.value) {
+        edited[input.field] = text.trim();
+      }
+    }
+    if (edited.isEmpty) return _close();
+
+    setState(() {
+      _saving = true;
+      _fieldErrors = const {};
+      _error = null;
+    });
+    try {
+      await widget.submit(edited);
+      _close(true);
+    } on RequestException catch (e) {
+      if (e.problems.isEmpty) {
+        _error = e.message;
+      } else {
+        // Inputs that are read only don't show errors
+        final split = splitProblems(e.problems, {
+          for (final input in widget.inputs)
+            if (!input.isReadOnly) input.field,
+        });
+        _fieldErrors = split.fieldErrors;
+        _error = split.general;
+      }
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
+
+  Widget _input(RequestInput input) {
+    final isLast =
+        input == widget.inputs.lastWhere((input) => !input.isReadOnly);
+    return TextFormField(
+      controller: _controllers[input.field],
+      enabled: !input.isReadOnly,
+      validator: (_) => _fieldErrors[input.field],
+      onChanged: (_) {
+        if (_fieldErrors.containsKey(input.field)) {
+          setState(() => _fieldErrors = {..._fieldErrors}..remove(input.field));
+        }
+      },
+      decoration: InputDecoration(
+        labelText: input.label,
+        border: const OutlineInputBorder(),
+        errorMaxLines: 3,
+        suffixIcon: input.isPassword
+            ? IconButton(
+                onPressed: () => setState(() => _showPassword = !_showPassword),
+                tooltip: _showPassword ? 'Hide password' : 'Show password',
+                icon: Icon(
+                  _showPassword ? Icons.visibility_off : Icons.visibility,
+                ),
+              )
+            : null,
+      ),
+      obscureText: input.isPassword && !_showPassword,
+      autocorrect: !input.isPassword,
+      enableSuggestions: !input.isPassword,
+      textCapitalization: input.isPassword
+          ? TextCapitalization.none
+          : TextCapitalization.words,
+      textInputAction: isLast ? TextInputAction.done : TextInputAction.next,
+      onFieldSubmitted: isLast ? (_) => _save() : null,
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: Text(widget.title),
+      scrollable: true,
+      content: SizedBox(
+        width: 400,
+        child: Form(
+          autovalidateMode: AutovalidateMode.always,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            spacing: 16,
+            children: [
+              // Blank leaves room for the label on the border of the first input
+              if (widget.message case final message?)
+                Text(message)
+              else
+                const SizedBox.shrink(),
+              for (final input in widget.inputs) _input(input),
+              if (_error case final error?)
+                Text(
+                  error,
+                  style: TextStyle(color: Theme.of(context).colorScheme.error),
+                  textAlign: TextAlign.center,
+                ),
+            ],
+          ),
+        ),
+      ),
+      actions: [
+        TextButton(onPressed: _close, child: const Text('Cancel')),
+        FilledButton(
+          onPressed: _saving ? null : _save,
+          child: Text(_saving ? 'Saving…' : 'Save'),
+        ),
+      ],
+    );
+  }
+}

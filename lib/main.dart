@@ -1,6 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
-import 'home_page.dart';
+import 'home/page.dart';
 import 'login_page.dart';
 import 'session.dart';
 

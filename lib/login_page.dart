@@ -68,7 +68,7 @@ class _LoginPageState extends State<LoginPage> {
         userCode: int.tryParse(_userCode.text),
         password: _password.text,
       );
-    } on LoginException catch (e) {
+    } on RequestException catch (e) {
       if (e.problems.isEmpty) {
         _loginError = e.message;
       } else {

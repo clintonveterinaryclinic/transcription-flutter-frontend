@@ -8,7 +8,7 @@ import 'package:frontend/session.dart';
 /// Records logins instead of sending them to a server
 class FakeSession extends Session {
   final logins = <(String, String?, int?, String)>[];
-  LoginException? error;
+  RequestException? error;
 
   @override
   Future<void> login({
@@ -121,7 +121,7 @@ void main() {
   });
 
   testWidgets('shows why the login failed', (tester) async {
-    session.error = const LoginException('Invalid username or password');
+    session.error = const RequestException('Invalid username or password');
     await tester.pumpWidget(TranscriptionApp(session: session));
     await tester.enterText(host, 'localhost');
     await tester.enterText(username, 'alex');
@@ -139,7 +139,7 @@ void main() {
     Finder public,
     List<Problem> problems,
   ) async {
-    session.error = LoginException('all of them', problems: problems);
+    session.error = RequestException('all of them', problems: problems);
     await tester.pumpWidget(TranscriptionApp(session: session));
     await tester.enterText(host, 'localhost');
     await tester.enterText(public, '42');
