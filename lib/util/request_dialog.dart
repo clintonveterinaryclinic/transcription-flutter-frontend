@@ -1,25 +1,45 @@
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../generated/cvc/transcription/util/problem.pb.dart';
 import '../session.dart';
 import 'problems.dart';
 
+enum _InputKind { words, username, number, choice, password, readOnly }
+
 /// An input of a [RequestDialog], for a field of its request
 class RequestInput {
   const RequestInput(this.field, this.label, {this.value = ''})
-    : isPassword = false,
-      isReadOnly = false;
+    : choices = const {},
+      _kind = _InputKind.words;
 
-  /// Only shown, never sent
-  const RequestInput.readOnly(this.field, this.label, {required this.value})
-    : isPassword = false,
-      isReadOnly = true;
+  /// Without a capital letter at the start
+  const RequestInput.username(this.field, this.label)
+    : value = '',
+      choices = const {},
+      _kind = _InputKind.username;
+
+  /// Only digits, that fit in an int32
+  const RequestInput.number(this.field, this.label)
+    : value = '',
+      choices = const {},
+      _kind = _InputKind.number;
+
+  /// Picks one of the keys of [choices]. Starts without one.
+  const RequestInput.choice(this.field, this.label, {required this.choices})
+    : value = '',
+      _kind = _InputKind.choice;
 
   /// Hidden, sent exactly as it was typed, and always sent
   const RequestInput.password(this.field, this.label)
     : value = '',
-      isPassword = true,
-      isReadOnly = false;
+      choices = const {},
+      _kind = _InputKind.password;
+
+  /// Only shown, never sent
+  const RequestInput.readOnly(this.field, this.label, {required this.value})
+    : choices = const {},
+      _kind = _InputKind.readOnly;
 
   final Field field;
   final String label;
@@ -27,8 +47,12 @@ class RequestInput {
   /// What it starts with
   final String value;
 
-  final bool isPassword;
-  final bool isReadOnly;
+  /// What can be picked, and how it's shown
+  final Map<String, String> choices;
+
+  final _InputKind _kind;
+  bool get _isPassword => _kind == _InputKind.password;
+  bool get _isReadOnly => _kind == _InputKind.readOnly;
 }
 
 /// Asks for the fields of a request and sends it. Stays open if it doesn't work,
@@ -39,12 +63,20 @@ class RequestDialog extends StatefulWidget {
     required this.title,
     this.message,
     required this.inputs,
+    this.action = 'Save',
+    this.confirm,
     required this.submit,
   });
 
   final String title;
   final String? message;
   final List<RequestInput> inputs;
+
+  /// Label of the button that sends it
+  final String action;
+
+  /// Called before [submit]. If it's false, nothing is sent and this stays open.
+  final Future<bool> Function(Map<Field, String> edited)? confirm;
 
   /// Sends the request with the inputs that were edited, trimmed. Not called if
   /// there are none. Throws a [RequestException] if it doesn't work.
@@ -101,13 +133,16 @@ class _RequestDialogState extends State<RequestDialog> {
     final edited = <Field, String>{};
     for (final input in widget.inputs) {
       final text = _controllers[input.field]!.text;
-      if (input.isPassword) {
+      if (input._isPassword) {
         edited[input.field] = text;
       } else if (text.trim() != input.value) {
         edited[input.field] = text.trim();
       }
     }
     if (edited.isEmpty) return _close();
+    if (widget.confirm case final confirm?) {
+      if (!await confirm(edited) || !mounted) return;
+    }
 
     setState(() {
       _saving = true;
@@ -124,7 +159,7 @@ class _RequestDialogState extends State<RequestDialog> {
         // Inputs that are read only don't show errors
         final split = splitProblems(e.problems, {
           for (final input in widget.inputs)
-            if (!input.isReadOnly) input.field,
+            if (!input._isReadOnly) input.field,
         });
         _fieldErrors = split.fieldErrors;
         _error = split.general;
@@ -136,21 +171,40 @@ class _RequestDialogState extends State<RequestDialog> {
 
   Widget _input(RequestInput input) {
     final isLast =
-        input == widget.inputs.lastWhere((input) => !input.isReadOnly);
+        input == widget.inputs.lastWhere((input) => !input._isReadOnly);
+    void onChanged() {
+      if (_fieldErrors.containsKey(input.field)) {
+        setState(() => _fieldErrors = {..._fieldErrors}..remove(input.field));
+      }
+    }
+
+    if (input._kind == _InputKind.choice) {
+      return DropdownButtonFormField<String>(
+        items: [
+          for (final MapEntry(:key, :value) in input.choices.entries)
+            DropdownMenuItem(value: key, child: Text(value)),
+        ],
+        validator: (_) => _fieldErrors[input.field],
+        onChanged: (value) {
+          _controllers[input.field]!.text = value!;
+          onChanged();
+        },
+        decoration: InputDecoration(
+          labelText: input.label,
+          border: const OutlineInputBorder(),
+        ),
+      );
+    }
     return TextFormField(
       controller: _controllers[input.field],
-      enabled: !input.isReadOnly,
+      enabled: !input._isReadOnly,
       validator: (_) => _fieldErrors[input.field],
-      onChanged: (_) {
-        if (_fieldErrors.containsKey(input.field)) {
-          setState(() => _fieldErrors = {..._fieldErrors}..remove(input.field));
-        }
-      },
+      onChanged: (_) => onChanged(),
       decoration: InputDecoration(
         labelText: input.label,
         border: const OutlineInputBorder(),
         errorMaxLines: 3,
-        suffixIcon: input.isPassword
+        suffixIcon: input._isPassword
             ? IconButton(
                 onPressed: () => setState(() => _showPassword = !_showPassword),
                 tooltip: _showPassword ? 'Hide password' : 'Show password',
@@ -160,12 +214,21 @@ class _RequestDialogState extends State<RequestDialog> {
               )
             : null,
       ),
-      obscureText: input.isPassword && !_showPassword,
-      autocorrect: !input.isPassword,
-      enableSuggestions: !input.isPassword,
-      textCapitalization: input.isPassword
-          ? TextCapitalization.none
-          : TextCapitalization.words,
+      obscureText: input._isPassword && !_showPassword,
+      autocorrect: input._kind == _InputKind.words,
+      enableSuggestions: input._kind == _InputKind.words,
+      textCapitalization: input._kind == _InputKind.words
+          ? TextCapitalization.words
+          : TextCapitalization.none,
+      keyboardType: input._kind == _InputKind.number
+          ? TextInputType.number
+          : null,
+      inputFormatters: [
+        if (input._kind == _InputKind.number) ...[
+          FilteringTextInputFormatter.digitsOnly,
+          LengthLimitingTextInputFormatter(9),
+        ],
+      ],
       textInputAction: isLast ? TextInputAction.done : TextInputAction.next,
       onFieldSubmitted: isLast ? (_) => _save() : null,
     );
@@ -205,7 +268,7 @@ class _RequestDialogState extends State<RequestDialog> {
         TextButton(onPressed: _close, child: const Text('Cancel')),
         FilledButton(
           onPressed: _saving ? null : _save,
-          child: Text(_saving ? 'Saving…' : 'Save'),
+          child: Text(_saving ? 'Saving…' : widget.action),
         ),
       ],
     );

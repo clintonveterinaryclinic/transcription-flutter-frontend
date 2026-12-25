@@ -6,11 +6,13 @@ import '../../generated/cvc/transcription/user/v1/types.pb.dart' show User;
 import '../../session.dart';
 import '../../util/enum_label.dart';
 import '../my_details.dart';
+import '../admin/register_dialog.dart';
 import '../admin/user_admin.dart';
 import 'user_details.dart';
 import 'user_page.dart';
 
 /// Finds users, and opens their page. Needs at least the STAFF privileges.
+/// Admins can also add users here.
 class UserSearch extends StatefulWidget {
   const UserSearch({
     super.key,
@@ -89,12 +91,23 @@ class _UserSearchState extends State<UserSearch> {
     if (mounted) await _search();
   }
 
+  Future<void> _add() async {
+    final user = await showRegisterDialog(context, widget.userAdmin);
+    if (user == null || !mounted) return;
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text('@${user.username} was added')));
+    await _search();
+  }
+
   Widget _results(List<User> users) {
     if (users.isEmpty) return const Center(child: Text('Nobody was found'));
     return RefreshIndicator(
       onRefresh: _search,
       child: ListView.builder(
         physics: const AlwaysScrollableScrollPhysics(),
+        // So the last one can be scrolled above the button
+        padding: const EdgeInsets.only(bottom: 88),
         itemCount: users.length,
         itemBuilder: (context, index) {
           final user = users[index];
@@ -119,49 +132,63 @@ class _UserSearchState extends State<UserSearch> {
 
   @override
   Widget build(BuildContext context) {
-    return Center(
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 600),
-        child: Column(
-          children: [
-            Padding(
-              padding: const EdgeInsets.all(16),
-              child: TextField(
-                controller: _query,
-                onChanged: _onTyped,
-                decoration: InputDecoration(
-                  labelText: 'Search for users',
-                  prefixIcon: const Icon(Icons.search),
-                  // Pulling down to refresh doesn't work with a mouse
-                  suffixIcon: IconButton(
-                    onPressed: _search,
-                    tooltip: 'Refresh',
-                    icon: const Icon(Icons.refresh),
-                  ),
-                  border: const OutlineInputBorder(),
-                ),
-                autocorrect: false,
-              ),
-            ),
-            if (_error case final error?)
+    return Scaffold(
+      floatingActionButton: ListenableBuilder(
+        listenable: widget.me,
+        builder: (context, _) => widget.me.isAdmin
+            ? FloatingActionButton.extended(
+                onPressed: _add,
+                icon: const Icon(Icons.person_add),
+                label: const Text('Add user'),
+              )
+            : const SizedBox.shrink(),
+      ),
+      body: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 600),
+          child: Column(
+            children: [
               Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 16),
-                child: Text(
-                  error,
-                  style: TextStyle(color: Theme.of(context).colorScheme.error),
-                  textAlign: TextAlign.center,
+                padding: const EdgeInsets.all(16),
+                child: TextField(
+                  controller: _query,
+                  onChanged: _onTyped,
+                  decoration: InputDecoration(
+                    labelText: 'Search for users',
+                    prefixIcon: const Icon(Icons.search),
+                    // Pulling down to refresh doesn't work with a mouse
+                    suffixIcon: IconButton(
+                      onPressed: _search,
+                      tooltip: 'Refresh',
+                      icon: const Icon(Icons.refresh),
+                    ),
+                    border: const OutlineInputBorder(),
+                  ),
+                  autocorrect: false,
                 ),
               ),
-            Expanded(
-              child: switch (_users) {
-                final users? => _results(users),
-                null when _error == null => const Center(
-                  child: CircularProgressIndicator(),
+              if (_error case final error?)
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  child: Text(
+                    error,
+                    style: TextStyle(
+                      color: Theme.of(context).colorScheme.error,
+                    ),
+                    textAlign: TextAlign.center,
+                  ),
                 ),
-                null => const SizedBox.shrink(),
-              },
-            ),
-          ],
+              Expanded(
+                child: switch (_users) {
+                  final users? => _results(users),
+                  null when _error == null => const Center(
+                    child: CircularProgressIndicator(),
+                  ),
+                  null => const SizedBox.shrink(),
+                },
+              ),
+            ],
+          ),
         ),
       ),
     );

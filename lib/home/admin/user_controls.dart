@@ -12,6 +12,7 @@ import '../../util/enum_label.dart';
 import '../../util/request_dialog.dart';
 import '../users/edit_dialog.dart';
 import '../users/user_details.dart';
+import 'confirm.dart';
 import 'user_admin.dart';
 
 /// Everything an admin can change about a user.
@@ -72,39 +73,19 @@ class _UserControlsState extends State<UserControls> {
     }
   }
 
-  Future<bool> _confirm(String title, String message, String action) async {
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text(title),
-        content: Text(message),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(false),
-            child: const Text('Cancel'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.of(context).pop(true),
-            child: Text(action),
-          ),
-        ],
-      ),
-    );
-    return confirmed ?? false;
-  }
-
   Future<void> _changeState(types.State state) async {
     if (state == _user.state) return;
     // Only letting someone in doesn't log anyone out
     if (state != types.State.ACTIVE) {
-      final confirmed = await _confirm(
-        'Change to ${enumLabel(state).toLowerCase()}?',
-        widget.isMe
+      final confirmed = await confirm(
+        context,
+        title: 'Change to ${enumLabel(state).toLowerCase()}?',
+        message: widget.isMe
             ? 'This is your own account. You will be logged out, and can\'t '
                   'log in until another admin makes you active again.'
             : '$_name will be logged out everywhere, and can\'t log in until '
                   'an admin makes them active again.',
-        'Change',
+        action: 'Change',
       );
       if (!confirmed) return;
     }
@@ -116,12 +97,7 @@ class _UserControlsState extends State<UserControls> {
   Future<void> _changePrivileges(Privileges privileges) async {
     if (privileges == _user.privileges) return;
     if (privileges == Privileges.ADMIN) {
-      final confirmed = await _confirm(
-        'Make $_name an admin?',
-        'They will be able to manage every user. This can\'t be undone in the '
-            'app, only in the database.',
-        'Make admin',
-      );
+      final confirmed = await confirmMakeAdmin(context, _name);
       if (!confirmed) return;
     }
     await _run(() async {

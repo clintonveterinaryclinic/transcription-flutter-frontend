@@ -29,12 +29,6 @@ class FakeNoAuth extends NoAuthServiceBase {
       ),
     );
   }
-
-  @override
-  Future<RegisterResponse> register(
-    ServiceCall call,
-    RegisterRequest request,
-  ) => throw UnimplementedError();
 }
 
 class FakeAuth extends AuthServiceBase {

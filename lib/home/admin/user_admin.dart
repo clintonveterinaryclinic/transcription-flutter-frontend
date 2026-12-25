@@ -31,6 +31,36 @@ class UserAdmin {
     throw RequestException.fromProblems(problems.problems, fallback: failure);
   }
 
+  /// Adds a user, who can log in right away. The server refuses it without
+  /// [privileges].
+  Future<User> register({
+    required String username,
+    required String firstName,
+    required String lastName,
+    String? alias,
+    int? userCode,
+    required Privileges? privileges,
+    required String password,
+  }) async {
+    const failure = 'Unable to add the user';
+    final response = await _request(
+      failure,
+      (client) => client.registerUser(
+        RegisterUserRequest(
+          username: username,
+          firstName: firstName,
+          lastName: lastName,
+          alias: alias,
+          userCode: userCode,
+          privileges: privileges,
+          password: password,
+        ),
+      ),
+    );
+    _check(response.hasUser(), response.problems, failure);
+    return response.user;
+  }
+
   /// Leaves the ones that are null as they are, and a blank [alias] removes it
   Future<User> updateDetails(
     String uuid, {

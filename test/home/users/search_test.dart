@@ -58,6 +58,27 @@ class FakeUserAdmin extends UserAdmin {
   }
 
   @override
+  Future<User> register({
+    required String username,
+    required String firstName,
+    required String lastName,
+    String? alias,
+    int? userCode,
+    required Privileges? privileges,
+    required String password,
+  }) async => user = _record(
+    (username, firstName, lastName, alias, userCode, privileges, password),
+    User(
+      uuid: 'new',
+      username: username,
+      firstName: firstName,
+      lastName: lastName,
+      privileges: privileges,
+      state: types.State.ACTIVE,
+    ),
+  );
+
+  @override
   Future<User> updateDetails(
     String uuid, {
     String? firstName,
@@ -152,6 +173,66 @@ void main() {
     }
     expect(find.text('State'), findsNothing);
     expect(find.byType(OutlinedButton), findsNothing);
+
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    expect(find.text('Add user'), findsNothing);
+  });
+
+  testWidgets('adding a user', (tester) async {
+    await openList(tester);
+    admin.requests.clear();
+    await tap(tester, 'Add user');
+    Finder input(String label) => find.widgetWithText(TextFormField, label);
+
+    // The server says what is missing
+    admin.error = RequestException(
+      'Required',
+      problems: [
+        for (final field in [Field.USERNAME, Field.PRIVILEGES, Field.PASSWORD])
+          Problem(field_3: field, message: 'Required'),
+      ],
+    );
+    await tap(tester, 'Add');
+    expect(admin.requests, [('', '', '', null, null, null, '')]);
+    for (final label in ['Username', 'Password']) {
+      expect(
+        find.descendant(of: input(label), matching: find.text('Required')),
+        findsOneWidget,
+      );
+    }
+
+    // The other one is on the privileges
+    expect(find.text('Required'), findsNWidgets(3));
+
+    admin.error = null;
+    for (final (label, text) in [
+      ('Username', 'trinity'),
+      ('First name', 'Trin'),
+      ('Last name', 'Ity'),
+      ('User code (optional)', 'a42'),
+      ('Password', 'Passw0rd!'),
+    ]) {
+      await tester.ensureVisible(input(label));
+      await tester.enterText(input(label), text);
+    }
+    // Making an admin has to be confirmed, and can be changed after canceling
+    await tap(tester, 'Privileges');
+    await tap(tester, 'Admin');
+    await tap(tester, 'Add');
+    expect(find.text('Make trinity an admin?'), findsOneWidget);
+    await tap(tester, 'Cancel');
+    expect(admin.requests, hasLength(1));
+    await tap(tester, 'Admin');
+    await tap(tester, 'Doctor');
+    await tap(tester, 'Add');
+    expect(admin.requests.skip(1), [
+      ('trinity', 'Trin', 'Ity', null, 42, Privileges.DOCTOR, 'Passw0rd!'),
+      ('search', ''),
+    ]);
+    expect(find.text('@trinity was added'), findsOneWidget);
+    expect(find.text('@trinity'), findsOneWidget);
+    expect(find.text('Active'), findsOneWidget);
   });
 
   testWidgets('user code is always visible, but can\'t be edited', (
