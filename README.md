@@ -14,6 +14,10 @@ The session token is kept in the system's secure storage, which needs:
 - Linux: `sudo apt install libsecret-1-dev` to build, and a keyring such as GNOME Keyring or KDE Wallet to run
 - Windows: the C++ ATL component of the Visual Studio Build Tools
 
+Listening to a microphone uses [mp_audio_stream](https://pub.dev/packages/mp_audio_stream), which is built from source. On Linux that only needs the C++ compiler that Flutter already needs, no audio libraries. To hear something, it needs PulseAudio, PipeWire with `pipewire-pulse`, or ALSA. On iOS and macOS it needs CocoaPods.
+
+It's only tested on Linux. The package also supports Android, Windows, iOS and macOS. The app itself doesn't work in a browser, because it uses gRPC without a proxy.
+
 ## Protobuf
 The Dart code for the `.proto` files in `local-dev/proto` is generated into `lib/generated`, which is gitignored. Generate it after cloning, and again whenever a `.proto` file changes:
 ```
@@ -32,10 +36,11 @@ This needs `protoc` on your `PATH`:
 | Login | Logged out | Logs in to a server with a username or a user code |
 | Transcription | Everyone | Empty for now |
 | Profile | Everyone | Your details, which update by themselves. Edit them, or log out. |
-| Admin | Admins | Search for users in every state, add new ones, and open their page |
+| Admin, Users | Admins | Search for users in every state, add new ones, and open their page |
+| Admin, Microphones | Admins | Every microphone server and its microphones. Listen to one, and change its settings. |
 | User | Whoever can search | Someone's details. Admins can also change their state, privileges, details, and password, and reset their password attempts. |
 
-Staff and doctors are allowed to search for users too, but only the Admin menu opens the search. Rooms and microphone servers don't have a page yet.
+Staff and doctors are allowed to search for users too, but only the Admin menu opens the search. Rooms don't have a page yet, and microphone servers can't be added, edited or deleted in the app yet.
 
 Hiding a menu or button is only for looks. The server checks the privileges for every request.
 
@@ -51,6 +56,13 @@ Without `https://`, passwords and session tokens aren't encrypted. Only do that 
 ### Sessions
 The server and session token are saved, so you stay logged in after closing the app. If the server ends the session, for example because an admin disabled you, the app goes back to the login page right away. If the connection is lost, it tries again every 5 seconds.
 
+### Listening to a microphone
+You hear one microphone at a time, live. A bar at the bottom shows that you're listening, how loud it is, and if it's too loud or silent. Settings are changed right away, so you can hear what they do. They are saved for everyone, not only for you.
+
+It stops when you open another tab or menu, log out, aren't an admin anymore, or hide or close the app. Minimizing counts as hiding. If it stops for another reason, the bar says why. It doesn't start again by itself.
+
+Audio is never saved. About 120 ms is kept in memory, so it doesn't stutter. If more than 250 ms is waiting, new audio is dropped, so you never fall behind. Audio that arrives more than a second late is skipped, and if that keeps happening for 5 seconds, it asks the server for a new stream.
+
 ## Project layout
 | Path | Purpose |
 | --- | --- |
@@ -59,12 +71,16 @@ The server and session token are saved, so you stay logged in after closing the 
 | `lib/home/page.dart` | The bottom menu. Each menu has its own directory next to it. |
 | `lib/home/my_details.dart` | Your details, kept up to date by the server |
 | `lib/home/users` | Searching for users, and showing one |
-| `lib/home/admin` | What only admins can do |
+| `lib/home/admin` | What only admins can do. `fragment.dart` has the tabs. |
+| `lib/home/admin/microphones` | The microphone servers, listening, and the settings of a microphone |
+| `lib/audio` | Playing live audio, and measuring how loud it is |
 | `lib/util` | Popups for requests, showing problems, connecting, and secure storage |
 | `lib/generated` | Generated from the protos. Not committed, don't edit it. |
 
 ### Making a request
 Use `session.request`. It adds the session token, turns errors into a `RequestException` with a message for the user, and logs out if the session ended.
+
+For a request that keeps getting responses, use `session.watch`. Cancel it when you're done, or the server keeps sending.
 
 For a popup that changes something, use `RequestDialog` in `lib/util/request_dialog.dart`. Every input has the `Field` from the proto that it's for. If the server says there is a problem with that field, it's shown on that input. Everything else is shown as a general message, so nothing gets lost.
 
@@ -75,4 +91,4 @@ In the generated code, the field of a problem is called `field_3`, because `fiel
 flutter analyze
 flutter test
 ```
-They don't need a server.
+They don't need a server or a speaker, and never make a sound.

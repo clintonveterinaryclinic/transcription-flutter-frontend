@@ -1,11 +1,13 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../audio/audio_player.dart';
 import '../session.dart';
+import 'admin/fragment.dart';
+import 'admin/microphones/microphone_admin.dart';
 import 'admin/user_admin.dart';
 import 'my_details.dart';
 import 'profile/fragment.dart';
 import 'transcription/fragment.dart';
-import 'users/search.dart';
 
 enum _Menu {
   transcription('Transcription', Icons.edit_note),
@@ -20,9 +22,16 @@ enum _Menu {
 
 /// What you see once you're logged in: a fragment, and the bar to pick one
 class HomePage extends StatefulWidget {
-  const HomePage({super.key, required this.session});
+  const HomePage({
+    super.key,
+    required this.session,
+    this.makePlayer = SpeakerPlayer.new,
+  });
 
   final Session session;
+
+  /// For listening to a microphone. Tests use a fake one.
+  final AudioPlayer Function() makePlayer;
 
   @override
   State<HomePage> createState() => _HomePageState();
@@ -31,6 +40,7 @@ class HomePage extends StatefulWidget {
 class _HomePageState extends State<HomePage> {
   late final _me = MyDetails(widget.session);
   late final _userAdmin = UserAdmin(widget.session);
+  late final _microphoneAdmin = MicrophoneAdmin(widget.session);
 
   _Menu _selected = _Menu.transcription;
 
@@ -70,11 +80,17 @@ class _HomePageState extends State<HomePage> {
   Widget _fragment(_Menu menu) => switch (menu) {
     _Menu.transcription => const TranscriptionFragment(),
     _Menu.profile => ProfileFragment(session: widget.session, me: _me),
-    // The server doesn't send changes to other users, so get them again every
-    // time it's opened
+    // Only while it's open. The server doesn't send changes to other users, so
+    // get them again every time, and nobody should keep listening to a microphone.
     _Menu.admin =>
       _selected == _Menu.admin
-          ? UserSearch(session: widget.session, me: _me, userAdmin: _userAdmin)
+          ? AdminFragment(
+              session: widget.session,
+              me: _me,
+              userAdmin: _userAdmin,
+              microphoneAdmin: _microphoneAdmin,
+              makePlayer: widget.makePlayer,
+            )
           : const SizedBox.shrink(),
   };
 

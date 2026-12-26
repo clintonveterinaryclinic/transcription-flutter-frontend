@@ -39,6 +39,7 @@ dependencies:
   grpc: ^5.2.1
   fixnum: ^1.1.1
   flutter_secure_storage: ^11.2.0
+  mp_audio_stream: ^0.3.0
 
 dev_dependencies:
   flutter_test:

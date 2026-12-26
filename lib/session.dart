@@ -36,11 +36,19 @@ class RequestException implements Exception {
     GrpcError e, {
     required String host,
     required String failure,
-  }) => RequestException(switch (e.code) {
-    StatusCode.unavailable ||
-    StatusCode.deadlineExceeded => 'Unable to reach the server at $host',
-    _ => '$failure: ${e.message ?? e.codeName}',
-  });
+  }) {
+    // Only errors that the server sent have details, even if it's an empty list.
+    // It also uses UNAVAILABLE, like for a microphone that is unplugged.
+    final isFromServer = e.details != null;
+    final message = e.message ?? '';
+    return RequestException(switch (e.code) {
+      StatusCode.deadlineExceeded => 'Unable to reach the server at $host',
+      StatusCode.unavailable || StatusCode.unknown
+          when !isFromServer || message.isEmpty =>
+        'Unable to reach the server at $host',
+      _ => '$failure: ${message.isEmpty ? e.codeName : message}',
+    });
+  }
 
   /// Everything that went wrong
   final String message;
@@ -250,36 +258,45 @@ class Session extends ChangeNotifier {
   }
 
   /// The details of the logged in user, and then again every time they change.
+  /// Ends like [watch].
+  Stream<User> watchMyDetails() => watch(
+    (channel) => UserServiceClient(
+      channel,
+      interceptors: interceptors,
+    ).watchMyDetails(WatchMyDetailsRequest()),
+  ).map((response) => response.details);
+
+  /// Makes a request that keeps getting responses, as the logged in user. Pass
+  /// the [interceptors] to the client. It's sent once someone listens, and
+  /// canceling that also ends it on the server.
   ///
   /// Ends with an error if the connection is lost. If that's because the server
   /// ended this session, it's also forgotten on this device.
-  Stream<User> watchMyDetails() {
+  Stream<T> watch<T>(ResponseStream<T> Function(ClientChannel channel) call) {
     final token = _token;
     late final ClientChannel channel;
-    late final StreamSubscription<WatchMyDetailsResponse> responses;
+    late final StreamSubscription<T> subscription;
 
-    // Not async*, that can't be canceled while it waits for the next change
-    late final StreamController<User> details;
-    details = StreamController(
+    // Not async*, that can't be canceled while it waits for the next response
+    late final StreamController<T> responses;
+    responses = StreamController(
       onListen: () {
         channel = makeChannel(_host!);
-        responses = UserServiceClient(channel, interceptors: interceptors)
-            .watchMyDetails(WatchMyDetailsRequest())
-            .listen(
-              (response) => details.add(response.details),
-              onError: (Object e) {
-                _forgetIfEnded(e, token);
-                details.addError(e);
-              },
-              onDone: details.close,
-            );
+        subscription = call(channel).listen(
+          responses.add,
+          onError: (Object e) {
+            _forgetIfEnded(e, token);
+            responses.addError(e);
+          },
+          onDone: responses.close,
+        );
       },
       onCancel: () async {
-        await responses.cancel();
+        await subscription.cancel();
         await channel.terminate();
       },
     );
-    return details.stream;
+    return responses.stream;
   }
 
   static Future<T> _call<T>(

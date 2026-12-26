@@ -4,10 +4,14 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:grpc/grpc.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'package:frontend/generated/cvc/transcription/microphone/v1/microphone.pb.dart';
+import 'package:frontend/generated/cvc/transcription/microphone/v1/types.pb.dart';
 import 'package:frontend/generated/cvc/transcription/user/v1/types.pb.dart';
 import 'package:frontend/generated/cvc/transcription/util/problem.pb.dart';
 import 'package:frontend/home/page.dart';
 import 'package:frontend/session.dart';
+
+import 'admin/microphones/fake_player.dart';
 
 /// Logged in, with details that are sent by the test
 class FakeSession extends Session {
@@ -25,6 +29,15 @@ class FakeSession extends Session {
   @override
   Future<T> request<T>(Object call, {required String failure}) async =>
       throw RequestException(failure);
+
+  final microphoneServers = StreamController<WatchMicrophoneServersResponse>();
+  final audio = StreamController<StreamAudioResponse>();
+
+  /// For the microphones in the admin menu
+  @override
+  Stream<T> watch<T>(Object call) =>
+      (T == StreamAudioResponse ? audio.stream : microphoneServers.stream)
+          as Stream<T>;
 
   void endSession() {
     isLoggedIn = false;
@@ -167,6 +180,71 @@ void main() {
     await tester.pumpAndSettle();
     expect(menu('Admin'), findsNothing);
     expect(find.widgetWithText(AppBar, 'Transcription'), findsOneWidget);
+  });
+
+  group('listening to a microphone stops when', () {
+    late FakePlayer player;
+    setUp(() => player = FakePlayer());
+
+    Future<void> listen(WidgetTester tester) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          home: ListenableBuilder(
+            listenable: session,
+            builder: (context, _) => session.isLoggedIn
+                ? HomePage(session: session, makePlayer: () => player)
+                : const Text('Login page'),
+          ),
+        ),
+      );
+      session.watches.single.add(User(privileges: Privileges.ADMIN));
+      session.microphoneServers.add(
+        WatchMicrophoneServersResponse(
+          microphoneServers: [
+            MicrophoneServer(
+              online: true,
+              microphones: [Microphone(name: 'Yeti')],
+            ),
+          ],
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(menu('Admin'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Microphones'));
+      await tester.pumpAndSettle();
+      expect(find.text('Search for users'), findsNothing);
+      await tester.tap(find.text('Listen'));
+      await tester.pumpAndSettle();
+      expect(find.text('Listening to Yeti'), findsOneWidget);
+      expect(player.isOpen, isTrue);
+      expect(session.audio.hasListener, isTrue);
+    }
+
+    for (final (name, leave) in <(String, Future<void> Function(WidgetTester))>[
+      ('another tab is opened', (tester) => tester.tap(find.text('Users'))),
+      ('another menu is opened', (tester) => tester.tap(menu('Profile'))),
+      (
+        'they are not an admin anymore',
+        (tester) async =>
+            session.watches.single.add(User(privileges: Privileges.STAFF)),
+      ),
+      ('the session ends', (tester) async => session.endSession()),
+      ('the page is gone', (tester) => tester.pumpWidget(const SizedBox())),
+    ]) {
+      testWidgets(name, (tester) async {
+        await listen(tester);
+        await leave(tester);
+        // Right away, not after an animation
+        await tester.pump();
+        await tester.pump();
+        expect(player.isOpen, isFalse);
+        expect(session.audio.hasListener, isFalse);
+        expect(session.microphoneServers.hasListener, isFalse);
+        await tester.pumpAndSettle();
+        expect(find.text('Listening to Yeti'), findsNothing);
+      });
+    }
   });
 
   group('edit profile', () {
