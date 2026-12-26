@@ -77,6 +77,23 @@ class RequestInput {
   bool get _isReadOnly => _kind == _InputKind.readOnly;
 }
 
+/// An input that isn't a text or a list of choices, like for a date
+class CustomInput extends RequestInput {
+  const CustomInput(
+    super.field,
+    super.label, {
+    super.value,
+    required this.builder,
+  });
+
+  /// Gets the validator for its [FormField], and what to call when it's changed
+  final Widget Function(
+    FormFieldValidator<String> validator,
+    ValueChanged<String> onChanged,
+  )
+  builder;
+}
+
 /// Asks for the fields of a request and sends it. Stays open if it doesn't work,
 /// and shows the problems on the inputs they are about.
 class RequestDialog extends StatefulWidget {
@@ -206,6 +223,12 @@ class _RequestDialogState extends State<RequestDialog> {
       }
     }
 
+    if (input is CustomInput) {
+      return input.builder((_) => _fieldErrors[input.field], (value) {
+        _controllers[input.field]!.text = value;
+        onChanged();
+      });
+    }
     if (input._kind == _InputKind.choice) {
       return DropdownButtonFormField<String>(
         initialValue: input.choices.containsKey(input.value)

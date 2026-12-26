@@ -6,6 +6,8 @@ import 'package:material_ui/material_ui.dart';
 
 import 'package:frontend/generated/cvc/transcription/analysis/v1/analysis.pb.dart';
 import 'package:frontend/generated/cvc/transcription/analysis/v1/types.pb.dart';
+import 'package:frontend/generated/cvc/transcription/apikey/v1/apikey.pb.dart';
+import 'package:frontend/generated/cvc/transcription/apikey/v1/types.pb.dart';
 import 'package:frontend/generated/cvc/transcription/microphone/v1/microphone.pb.dart';
 import 'package:frontend/generated/cvc/transcription/microphone/v1/types.pb.dart';
 import 'package:frontend/generated/cvc/transcription/room/v1/room.pb.dart';
@@ -48,11 +50,15 @@ class FakeSession extends Session {
         const (StartAnalysisResponse) => StartAnalysisResponse(
           analysis: Analysis(uuid: 'n', treeName: 'Heart exam'),
         ),
+        const (CreateApiKeyResponse) => CreateApiKeyResponse(
+          created: createdApiKey,
+        ),
         _ => throw RequestException(failure),
       } as T;
 
   final tree = Tree(uuid: 't', name: 'Heart exam', ownerUuid: 'me');
   final trees = StreamController<WatchTreesResponse>();
+  CreatedApiKey? createdApiKey;
 
   final microphoneServers = StreamController<WatchMicrophoneServersResponse>();
   final rooms = <StreamController<WatchRoomsResponse>>[];
@@ -69,6 +75,7 @@ class FakeSession extends Session {
     const (StreamAudioResponse) => audio.stream,
     const (WatchRoomsResponse) => _watchRooms(),
     const (WatchTreesResponse) => trees.stream,
+    const (WatchApiKeysResponse) => _watchApiKeys(),
     const (WatchTranscriptionResponse) => transcription.stream,
     const (WatchAnalysisResponse) => analysis.stream,
     _ => microphoneServers.stream,
@@ -78,6 +85,17 @@ class FakeSession extends Session {
   Stream<WatchRoomsResponse> _watchRooms() {
     rooms.add(StreamController()..add(WatchRoomsResponse()));
     return rooms.last.stream;
+  }
+
+  final apiKeys = <StreamController<WatchApiKeysResponse>>[];
+
+  /// How many are watching the API keys right now
+  int get apiKeyWatches => apiKeys.where((watch) => watch.hasListener).length;
+
+  /// There are none, until the test sends them
+  Stream<WatchApiKeysResponse> _watchApiKeys() {
+    apiKeys.add(StreamController()..add(WatchApiKeysResponse()));
+    return apiKeys.last.stream;
   }
 
   void endSession() {
@@ -366,6 +384,96 @@ void main() {
     await tester.pumpAndSettle();
     expect(session.roomWatches, 1);
     expect(session.microphoneServers.hasListener, isFalse);
+  });
+
+  group('API keys', () {
+    final key = ApiKey(name: 'Exam 1 button', ownerUsername: 'neo');
+
+    testWidgets(
+      'everyone has their own in the profile, only while it is open',
+      (tester) async {
+        await tester.pumpWidget(MaterialApp(home: HomePage(session: session)));
+        session.watches.single.add(User(privileges: Privileges.NONE));
+        await tester.pumpAndSettle();
+        expect(session.apiKeyWatches, 0);
+
+        await tester.tap(menu('Profile'));
+        await tester.pumpAndSettle();
+        expect(session.apiKeyWatches, 1);
+        expect(find.text('Create API key'), findsOneWidget);
+        session.apiKeys.single.add(WatchApiKeysResponse(apiKeys: [key]));
+        await tester.pumpAndSettle();
+        expect(find.text('Exam 1 button'), findsOneWidget);
+        expect(find.textContaining('@neo'), findsNothing);
+        // The ones of everyone
+        expect(menu('Admin'), findsNothing);
+        expect(find.textContaining('every user'), findsNothing);
+
+        await tester.tap(menu('Rooms'));
+        await tester.pumpAndSettle();
+        expect(session.apiKeyWatches, 0);
+      },
+    );
+
+    testWidgets('admins have the ones of everyone, until they are not an admin '
+        'anymore', (tester) async {
+      await tester.pumpWidget(MaterialApp(home: HomePage(session: session)));
+      session.watches.single.add(User(privileges: Privileges.ADMIN));
+      await tester.pumpAndSettle();
+      await tester.tap(menu('Admin'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(Tab, 'API keys'));
+      await tester.pumpAndSettle();
+      session.apiKeys.single.add(WatchApiKeysResponse(apiKeys: [key]));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('@neo'), findsOneWidget);
+      await tester.tap(find.text('Delete keys of every user'));
+      await tester.pumpAndSettle();
+      expect(find.byType(AlertDialog), findsOneWidget);
+
+      session.watches.single.add(User(privileges: Privileges.DOCTOR));
+      await tester.pumpAndSettle();
+      expect(find.byType(AlertDialog), findsNothing);
+      expect(find.textContaining('every user'), findsNothing);
+      expect(session.apiKeyWatches, 0);
+    });
+
+    testWidgets('a new one is not shown anymore when the session ends', (
+      tester,
+    ) async {
+      session.createdApiKey = CreatedApiKey(details: key, key: 'uuid.secret');
+      await openProfile(tester);
+      session.watches.single.add(User());
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.text('Create API key'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Create API key'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Create'));
+      await tester.pumpAndSettle();
+      expect(find.text('uuid.secret'), findsOneWidget);
+      session.endSession();
+      await tester.pumpAndSettle();
+      expect(find.text('uuid.secret'), findsNothing);
+      expect(find.byType(HomePage), findsOneWidget);
+    });
+
+    testWidgets('only say once that the server cannot be reached', (
+      tester,
+    ) async {
+      await openProfile(tester);
+      session.watches.single.add(User());
+      await tester.pumpAndSettle();
+      session.apiKeys.single.addError(const GrpcError.unavailable());
+      await tester.pump();
+      await tester.pump();
+      expect(find.text(disconnected), findsOneWidget);
+      session.watches.single.addError(const GrpcError.unavailable());
+      await tester.pump();
+      await tester.pump();
+      expect(find.text(disconnected), findsOneWidget);
+      await tester.pump(const Duration(seconds: 5));
+    });
   });
 
   group('listening to a microphone stops when', () {

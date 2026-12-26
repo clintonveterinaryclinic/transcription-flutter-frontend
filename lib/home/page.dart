@@ -8,6 +8,7 @@ import 'admin/rooms/room_admin.dart';
 import 'admin/user_admin.dart';
 import 'admin/webhooks/webhook_admin.dart';
 import 'analysis/analyses.dart';
+import 'api_keys/api_keys.dart';
 import 'chat/chats.dart';
 import 'chat/fragment.dart';
 import 'my_details.dart';
@@ -52,6 +53,8 @@ class _HomePageState extends State<HomePage> {
   late final _userAdmin = UserAdmin(widget.session);
   late final _roomAdmin = RoomAdmin(widget.session);
   late final _webhookAdmin = WebhookAdmin(widget.session);
+  late final _myApiKeys = ApiKeys.mine(widget.session);
+  late final _allApiKeys = ApiKeys.everyone(widget.session);
   late final _recorder = Recorder(widget.session);
   late final _chats = Chats(widget.session, _me);
   late final _analyses = Analyses(widget.session, Trees(widget.session, _me));
@@ -128,7 +131,12 @@ class _HomePageState extends State<HomePage> {
       chats: _chats,
       isOpen: _selected == _Menu.chats,
     ),
-    _Menu.profile => ProfileFragment(session: widget.session, me: _me),
+    _Menu.profile => ProfileFragment(
+      session: widget.session,
+      me: _me,
+      apiKeys: _myApiKeys,
+      isOpen: _selected == _Menu.profile,
+    ),
     // Only while it's open. The server doesn't send changes to other users, so
     // get them again every time, and nobody should keep listening to a microphone.
     _Menu.admin =>
@@ -139,6 +147,7 @@ class _HomePageState extends State<HomePage> {
               userAdmin: _userAdmin,
               roomAdmin: _roomAdmin,
               webhookAdmin: _webhookAdmin,
+              apiKeys: _allApiKeys,
               microphoneAdmin: _microphoneAdmin,
               makePlayer: widget.makePlayer,
             )

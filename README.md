@@ -57,12 +57,13 @@ This needs `protoc` on your `PATH`:
 | Rooms | Staff and up | Every room. Start, pause and stop recording in it, and read what is said. |
 | Transcriptions | Staff and up | Everything that was recorded, newest first. Open one to analyze it, or to ask the AI about it. Doctors and up can correct the answers. |
 | Chats | Staff and up | Your chats with the AI about transcriptions, the last used first. Admins can also see the ones of everyone. |
-| Profile | Everyone | Your details, which update by themselves. Edit them, tell the AI about yourself, open the question trees, or log out. |
+| Profile | Everyone | Your details, which update by themselves. Edit them, tell the AI about yourself, open the question trees, manage your API keys, or log out. |
 | Question trees | Everyone | The question trees of everyone, your favorites and your own first. Doctors and up can add, copy, edit, and delete them. |
 | Admin, Users | Admins | Search for users in every state, add new ones, and open their page |
 | Admin, Rooms | Admins | Every room and its microphone. Add, edit, or delete them. |
 | Admin, Microphones | Admins | Every microphone server and its microphones. Add, edit, or delete servers, listen to a microphone, and change its settings. |
 | Admin, Webhooks | Admins | Every webhook, and when it was last called. View, add, edit, disable, or delete them. |
+| Admin, API keys | Admins | The API keys of every user, and whose they are. Pause, resume, or delete them. |
 | User | Whoever can search | Someone's details. Admins can also change their state, privileges, details, and password, and reset their password attempts. |
 
 Staff and doctors are allowed to search for users too, but only the Admin menu opens the search.
@@ -137,6 +138,15 @@ Click a webhook to see its URL, and if the last call worked. The switch disables
 
 If its room was deleted, it stops working until you pick another one.
 
+### API keys
+In the profile. With an API key, a device or program can make requests without logging in, like a button in an exam room. It belongs to the user who created it, and always has their privileges. The app itself doesn't use one.
+
+When you create one, pick how long it works: 30 days, 90 days, 1 year, until the end of a date, or never expiring. It starts with 90 days. **The key is only shown once**, so copy it right away. Everyone who has it can use it, so keep it secret like a password. If you lose it, delete it and create another one. The server limits how many you can have, also counting the ones that are paused or expired.
+
+Pausing a key stops the devices that use it right away, until you resume it. Deleting it can't be undone. An expired one doesn't work anymore, but stays in the list until you delete it.
+
+Admins can see the keys of everyone in the Admin menu, but not the secret part. **Pause keys of every user** and **Delete keys of every user** there are also for their own. They can only create keys for themselves, in their profile.
+
 ### Microphone servers
 Click a server to change its name or URL. The URL needs the port of the microphone server, like `http://10.0.0.5:50051`. A new one shows as offline until the transcription server is connected to it, which tries again every 5 seconds.
 
@@ -160,6 +170,8 @@ Audio is never saved. About 120 ms is kept in memory, so it doesn't stutter. If 
 | `lib/home/transcription` | The requests and buttons for recording, a transcription, and the list of them |
 | `lib/home/chat` | The requests for chats, a chat, and the list of them |
 | `lib/home/analysis` | The requests for analyses, the menu to pick a question tree, the page with the answers, and the popup to correct one |
+| `lib/home/profile` | Your details and your own API keys |
+| `lib/home/api_keys` | The requests for API keys, what both lists of them can do, and the popup to create one |
 | `lib/home/trees` | The requests for question trees, the list of them, and the page to edit one |
 | `lib/home/users` | Searching for users, and showing one |
 | `lib/home/admin` | What only admins can do. `fragment.dart` has the tabs. |
@@ -167,6 +179,7 @@ Audio is never saved. About 120 ms is kept in memory, so it doesn't stutter. If 
 | `lib/home/paged_list.dart` | A long list that gets more when you scroll down, like the transcriptions |
 | `lib/home/admin/rooms` | The rooms, and the popup to add or edit one |
 | `lib/home/admin/webhooks` | The webhooks, and the popups to view, add, or edit one |
+| `lib/home/admin/api_keys` | The API keys of every user |
 | `lib/home/admin/microphones` | The microphone servers and the popup to add or edit one, listening, and the settings of a microphone |
 | `lib/audio` | Playing live audio, and measuring how loud it is |
 | `lib/util` | Popups for requests, showing problems and dates, scrolling along, connecting, and secure storage |
@@ -177,7 +190,7 @@ Use `session.request`. It adds the session token, turns errors into a `RequestEx
 
 For a request that keeps getting responses, use `session.watch`. Cancel it when you're done, or the server keeps sending.
 
-For a popup that changes something, use `RequestDialog` in `lib/util/request_dialog.dart`. Every input has the `Field` from the proto that it's for. If the server says there is a problem with that field, it's shown on that input. Everything else is shown as a general message, so nothing gets lost.
+For a popup that changes something, use `RequestDialog` in `lib/util/request_dialog.dart`. Every input has the `Field` from the proto that it's for. If the server says there is a problem with that field, it's shown on that input. Everything else is shown as a general message, so nothing gets lost. For an input that it doesn't have, like a date, use `CustomInput`.
 
 In the generated code, the field of a problem is called `field_3`, because `field` is already taken.
 

@@ -2,8 +2,10 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../audio/audio_player.dart';
 import '../../session.dart';
+import '../api_keys/api_keys.dart';
 import '../my_details.dart';
 import '../users/search.dart';
+import 'api_keys/section.dart';
 import 'microphones/microphone_admin.dart';
 import 'microphones/section.dart';
 import 'rooms/room_admin.dart';
@@ -22,6 +24,7 @@ class AdminFragment extends StatefulWidget {
     required this.roomAdmin,
     required this.microphoneAdmin,
     required this.webhookAdmin,
+    required this.apiKeys,
     required this.makePlayer,
   });
 
@@ -31,6 +34,9 @@ class AdminFragment extends StatefulWidget {
   final RoomAdmin roomAdmin;
   final MicrophoneAdmin microphoneAdmin;
   final WebhookAdmin webhookAdmin;
+
+  /// The ones of everyone
+  final ApiKeys apiKeys;
   final AudioPlayer Function() makePlayer;
 
   @override
@@ -39,7 +45,7 @@ class AdminFragment extends StatefulWidget {
 
 class _AdminFragmentState extends State<AdminFragment>
     with SingleTickerProviderStateMixin {
-  late final _tabs = TabController(length: 4, vsync: this)
+  late final _tabs = TabController(length: 5, vsync: this)
     ..addListener(() => setState(() {}));
 
   @override
@@ -62,6 +68,7 @@ class _AdminFragmentState extends State<AdminFragment>
             Tab(text: 'Rooms'),
             Tab(text: 'Microphones'),
             Tab(text: 'Webhooks'),
+            Tab(text: 'API keys'),
           ],
         ),
         // Not a TabBarView, that keeps the other tab until its animation is done.
@@ -81,10 +88,11 @@ class _AdminFragmentState extends State<AdminFragment>
               admin: widget.microphoneAdmin,
               makePlayer: widget.makePlayer,
             ),
-            _ => WebhooksSection(
+            3 => WebhooksSection(
               admin: widget.webhookAdmin,
               roomAdmin: widget.roomAdmin,
             ),
+            _ => ApiKeysSection(requests: widget.apiKeys),
           },
         ),
       ],
