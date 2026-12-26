@@ -55,7 +55,7 @@ This needs `protoc` on your `PATH`:
 | --- | --- | --- |
 | Login | Logged out | Logs in to a server with a username or a user code |
 | Rooms | Staff and up | Every room. Start, pause and stop recording in it, and read what is said. |
-| Transcriptions | Staff and up | Everything that was recorded, newest first. Open one to analyze it, or to ask the AI about it. |
+| Transcriptions | Staff and up | Everything that was recorded, newest first. Open one to analyze it, or to ask the AI about it. Doctors and up can correct the answers. |
 | Chats | Staff and up | Your chats with the AI about transcriptions, the last used first. Admins can also see the ones of everyone. |
 | Profile | Everyone | Your details, which update by themselves. Edit them, tell the AI about yourself, open the question trees, or log out. |
 | Question trees | Everyone | The question trees of everyone, your favorites and your own first. Doctors and up can add, copy, edit, and delete them. |
@@ -102,9 +102,15 @@ Everyone only sees their own chats. Admins can see the ones of everyone, but the
 
 The answers show up as they come in, and questions that follow an answer are added when that answer is known. The server gets the answers, so it goes on when you close the app. If it gives up, the page says why, and you can try again.
 
-**Answers can be wrong**, so check them with the transcription. If the AI is less than 60% sure of an answer, it says **Unsure**. Click that to see how sure it is. Something that wasn't said is **Not mentioned**.
+**Answers can be wrong**, so check them with the transcription. If the AI is less than 60% sure of an answer, it says **Unsure**. Click that to see how sure it is, or point at it. Something that wasn't said is **Not mentioned**.
 
-**Copy answers** copies all of them as plain text, to paste into the notes. The unsure ones say so there too.
+**Copy answers** copies all of them as plain text, to paste into the notes. The unsure ones say so there too. It doesn't work while the AI is still going, because then there are answers missing.
+
+Doctors and up can **correct** an answer: click the question, or go to it with Tab and press Enter. Pick another option, type the answer, or pick **Not mentioned**, and save it with the button or Enter. This also works for a question without an answer, and while the AI is still going. If an unsure answer is right, save it without changing it. A corrected answer says who did it, and isn't unsure anymore.
+
+If the answer is another one, **all answers to the questions that follow it are thrown out**, also the corrected ones, because they were about something that isn't true. The popup warns about that. They don't come back if you change it back. The AI then answers the questions that apply now, and doesn't touch the other answers.
+
+**Analyze again** gets new answers from the AI when an analysis is done. Corrected answers stay, and so do the ones above them.
 
 **Earlier analyses** opens the ones that were made before. Everyone from staff can see all of them. Later changes to a tree don't change them.
 
@@ -153,7 +159,7 @@ Audio is never saved. About 120 ms is kept in memory, so it doesn't stutter. If 
 | `lib/home/rooms` | The rooms, to record in them |
 | `lib/home/transcription` | The requests and buttons for recording, a transcription, and the list of them |
 | `lib/home/chat` | The requests for chats, a chat, and the list of them |
-| `lib/home/analysis` | The requests for analyses, the menu to pick a question tree, and the page with the answers |
+| `lib/home/analysis` | The requests for analyses, the menu to pick a question tree, the page with the answers, and the popup to correct one |
 | `lib/home/trees` | The requests for question trees, the list of them, and the page to edit one |
 | `lib/home/users` | Searching for users, and showing one |
 | `lib/home/admin` | What only admins can do. `fragment.dart` has the tabs. |

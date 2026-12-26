@@ -6,9 +6,11 @@ import 'package:material_ui/material_ui.dart';
 import '../../generated/cvc/transcription/analysis/v1/types.pb.dart';
 import '../../session.dart';
 import '../../util/format_date.dart';
+import '../admin/confirm.dart';
 import '../trees/tree_lines.dart';
 import 'analyses.dart';
 import 'answers.dart';
+import 'correct_dialog.dart';
 import 'live_analysis.dart';
 
 /// Opens an analysis, until they go back. [roomName] is the one of its transcription.
@@ -50,9 +52,10 @@ class AnalysisPage extends StatefulWidget {
 class _AnalysisPageState extends State<AnalysisPage> {
   late final _live = LiveAnalysis(widget.analyses, widget.analysis);
 
-  bool _isRetrying = false;
+  /// While it asks the server to go on, or to do it again
+  bool _isStarting = false;
 
-  /// Why trying again didn't work
+  /// Why that didn't work
   String? _error;
 
   @override
@@ -63,20 +66,37 @@ class _AnalysisPageState extends State<AnalysisPage> {
 
   bool get _isRunning => _live.analysis.state == AnalysisState.RUNNING;
 
-  Future<void> _retry() async {
+  Future<void> _start(Future<Analysis> Function(String uuid) request) async {
     setState(() {
-      _isRetrying = true;
+      _isStarting = true;
       _error = null;
     });
     try {
-      // The server sends the new state to the live one
-      await widget.analyses.retry(widget.analysis.uuid);
+      await _live.change(() => request(widget.analysis.uuid));
     } on RequestException catch (e) {
       _error = e.message;
     } finally {
-      if (mounted) setState(() => _isRetrying = false);
+      if (mounted) setState(() => _isStarting = false);
     }
   }
+
+  Future<void> _analyzeAgain() async {
+    final confirmed = await confirm(
+      context,
+      title: 'Analyze again?',
+      message:
+          'The AI answers the questions again, and its old answers are thrown '
+          'out. Corrected answers stay, and so do the ones above them.',
+      action: 'Analyze again',
+    );
+    if (confirmed && mounted) await _start(widget.analyses.again);
+  }
+
+  void _correct(AnsweredQuestion question) => CorrectDialog(
+    analyses: widget.analyses,
+    live: _live,
+    question: question,
+  ).show(context);
 
   Future<void> _copy() async {
     await Clipboard.setData(
@@ -109,7 +129,8 @@ class _AnalysisPageState extends State<AnalysisPage> {
           hasFailed
               ? problem ?? 'The AI gave up.'
               : problem == null
-              ? 'Answering the questions…'
+              ? 'Answering the questions… You can copy the answers when '
+                    'all of them are there.'
               : '$problem Trying again…',
           style: TextStyle(
             color: hasFailed || problem != null
@@ -119,20 +140,17 @@ class _AnalysisPageState extends State<AnalysisPage> {
         ),
         if (hasFailed)
           TextButton(
-            onPressed: _isRetrying ? null : _retry,
+            onPressed: _isStarting ? null : () => _start(widget.analyses.retry),
             child: const Text('Try again'),
           ),
-        if (_error case final error?)
-          Text(error, style: TextStyle(color: colors.error)),
       ],
     );
   }
 
   Widget _header() {
     final analysis = _live.analysis;
-    final muted = TextStyle(
-      color: Theme.of(context).colorScheme.onSurfaceVariant,
-    );
+    final colors = Theme.of(context).colorScheme;
+    final muted = TextStyle(color: colors.onSurfaceVariant);
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
       child: Column(
@@ -145,16 +163,32 @@ class _AnalysisPageState extends State<AnalysisPage> {
             style: muted,
           ),
           Text(
-            'The AI can be wrong. Check its answers with the transcription.',
+            'The AI can be wrong. Check its answers with the transcription.'
+            '${widget.analyses.canCorrect ? ' Click one to correct it.' : ''}',
             style: muted,
           ),
           ?_status(),
-          // Not while there are answers missing
-          if (!_isRunning && analysis.questions.isNotEmpty)
-            FilledButton.tonalIcon(
-              onPressed: _copy,
-              icon: const Icon(Icons.copy),
-              label: const Text('Copy answers'),
+          if (_error case final error?)
+            Text(error, style: TextStyle(color: colors.error)),
+          if (analysis.questions.isNotEmpty)
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                FilledButton.tonalIcon(
+                  // Not while there are answers missing
+                  onPressed: _isRunning ? null : _copy,
+                  icon: const Icon(Icons.copy),
+                  label: const Text('Copy answers'),
+                ),
+                if (widget.analyses.canCorrect &&
+                    analysis.state == AnalysisState.DONE)
+                  TextButton.icon(
+                    onPressed: _isStarting ? null : _analyzeAgain,
+                    icon: const Icon(Icons.refresh),
+                    label: const Text('Analyze again'),
+                  ),
+              ],
             ),
           if (_live.isDisconnected)
             const Text('Unable to reach the server. Trying again…'),
@@ -186,8 +220,11 @@ class _AnalysisPageState extends State<AnalysisPage> {
             message:
                 'The AI is only $confidence% sure. Check it with the '
                 'transcription.',
-            // Also without a mouse
-            triggerMode: TooltipTriggerMode.tap,
+            // Also without a mouse. If they can correct it, a click does that, and it
+            // says how sure the AI is there too.
+            triggerMode: widget.analyses.canCorrect
+                ? TooltipTriggerMode.manual
+                : TooltipTriggerMode.tap,
             child: Row(
               mainAxisSize: MainAxisSize.min,
               spacing: 4,
@@ -206,25 +243,53 @@ class _AnalysisPageState extends State<AnalysisPage> {
               ],
             ),
           ),
+        if (question.answer.hasCorrectedBy())
+          Text(
+            'Corrected by @${question.answer.correctedBy}',
+            style: theme.textTheme.labelMedium?.copyWith(
+              color: theme.colorScheme.onSurfaceVariant,
+            ),
+          ),
       ],
     );
   }
 
-  Widget _question(AnsweredQuestion question, double indent) => TreeLines(
-    depth: question.depth,
-    indent: indent,
-    child: Padding(
+  Widget _question(AnsweredQuestion question, double indent) {
+    final theme = Theme.of(context);
+    final canCorrect = widget.analyses.canCorrect;
+    final row = Padding(
       padding: EdgeInsets.fromLTRB(16 + question.depth * indent, 8, 16, 8),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        spacing: 2,
+      child: Row(
+        spacing: 12,
         children: [
-          Text(question.text, style: Theme.of(context).textTheme.titleSmall),
-          _answer(question),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              spacing: 2,
+              children: [
+                Text(question.text, style: theme.textTheme.titleSmall),
+                _answer(question),
+              ],
+            ),
+          ),
+          if (canCorrect)
+            Icon(
+              Icons.edit,
+              size: 18,
+              color: theme.colorScheme.onSurfaceVariant,
+              semanticLabel: 'Correct the answer',
+            ),
         ],
       ),
-    ),
-  );
+    );
+    return TreeLines(
+      depth: question.depth,
+      indent: indent,
+      child: canCorrect
+          ? InkWell(onTap: () => _correct(question), child: row)
+          : row,
+    );
+  }
 
   Widget _questions() {
     if (_live.isGone) {
@@ -257,7 +322,7 @@ class _AnalysisPageState extends State<AnalysisPage> {
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
-    listenable: _live,
+    listenable: Listenable.merge([_live, widget.analyses.permissions]),
     builder: (context, _) => Scaffold(
       appBar: AppBar(title: Text(_live.analysis.treeName)),
       body: Center(

@@ -34,11 +34,29 @@ class LiveAnalysis extends ChangeNotifier {
   bool get isGone => _isGone;
   bool _isGone = false;
 
+  /// How often the server sent it
+  int _received = 0;
+  bool _isDisposed = false;
+
   @override
   void dispose() {
+    _isDisposed = true;
     _retry?.cancel();
     _subscription?.cancel();
     super.dispose();
+  }
+
+  /// Makes a request that changes it, and shows the result right away. Otherwise someone
+  /// could copy the old answers before the server sends the new ones.
+  Future<void> change(Future<Analysis> Function() request) async {
+    final received = _received;
+    final changed = await request();
+    // What came in the meantime can be newer
+    if (_isDisposed || _received != received || changed.questions.isEmpty) {
+      return;
+    }
+    _analysis = changed;
+    notifyListeners();
   }
 
   void _start() {
@@ -46,6 +64,7 @@ class LiveAnalysis extends ChangeNotifier {
         .watch(_analysis.uuid)
         .listen(
           (analysis) {
+            _received++;
             _analysis = analysis;
             _isLoaded = true;
             _isDisconnected = false;

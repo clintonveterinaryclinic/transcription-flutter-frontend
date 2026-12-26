@@ -11,6 +11,7 @@ import 'package:frontend/generated/cvc/transcription/user/v1/types.pb.dart'
     show User, Privileges;
 import 'package:frontend/generated/cvc/transcription/user/v1/user.pb.dart';
 import 'package:frontend/generated/cvc/transcription/util/problem.pb.dart';
+import 'package:frontend/home/analysis/analyses.dart';
 import 'package:frontend/home/my_details.dart';
 import 'package:frontend/home/trees/trees.dart';
 import 'package:frontend/session.dart';
@@ -161,36 +162,36 @@ void main() {
     }
   });
 
-  test(
-    'only doctors and higher can change trees, and only their own',
-    () async {
-      final session = MySession();
-      final me = MyDetails(session);
-      addTearDown(me.dispose);
-      final trees = Trees(session, me);
-      final mine = Tree(ownerUuid: 'me');
-      final other = Tree(ownerUuid: 'other');
-      expect(trees.canMake, isFalse);
-      expect(trees.isMine(mine), isFalse);
+  test('only doctors and higher can correct answers and change trees, and only '
+      'their own trees', () async {
+    final session = MySession();
+    final me = MyDetails(session);
+    addTearDown(me.dispose);
+    final trees = Trees(session, me);
+    final analyses = Analyses(session, trees);
+    final mine = Tree(ownerUuid: 'me');
+    final other = Tree(ownerUuid: 'other');
+    expect(trees.canMake, isFalse);
+    expect(trees.isMine(mine), isFalse);
 
-      for (final (privileges, canMake) in [
-        (Privileges.GUEST, false),
-        (Privileges.STAFF, false),
-        (Privileges.DOCTOR, true),
-        (Privileges.ADMIN, true),
-      ]) {
-        session.details.add(
-          WatchMyDetailsResponse(
-            details: User(uuid: 'me', privileges: privileges),
-          ),
-        );
-        await pumpEventQueue();
-        expect(trees.canMake, canMake, reason: '$privileges');
-        expect(trees.canEdit(mine), canMake, reason: '$privileges');
-        expect(trees.canEdit(other), isFalse, reason: '$privileges');
-        expect(trees.isMine(mine), isTrue);
-        expect(trees.isMine(other), isFalse);
-      }
-    },
-  );
+    for (final (privileges, canMake) in [
+      (Privileges.GUEST, false),
+      (Privileges.STAFF, false),
+      (Privileges.DOCTOR, true),
+      (Privileges.ADMIN, true),
+    ]) {
+      session.details.add(
+        WatchMyDetailsResponse(
+          details: User(uuid: 'me', privileges: privileges),
+        ),
+      );
+      await pumpEventQueue();
+      expect(trees.canMake, canMake, reason: '$privileges');
+      expect(analyses.canCorrect, canMake, reason: '$privileges');
+      expect(trees.canEdit(mine), canMake, reason: '$privileges');
+      expect(trees.canEdit(other), isFalse, reason: '$privileges');
+      expect(trees.isMine(mine), isTrue);
+      expect(trees.isMine(other), isFalse);
+    }
+  });
 }

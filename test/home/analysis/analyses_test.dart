@@ -45,6 +45,27 @@ class FakeAnalysisServer extends AnalysisServiceBase {
   );
 
   @override
+  Future<CorrectAnswerResponse> correctAnswer(
+    ServiceCall call,
+    CorrectAnswerRequest request,
+  ) async => CorrectAnswerResponse(
+    analysis: _answer(
+      'correct ${request.analysisUuid} ${request.question} '
+      '${request.whichResult().name} ${request.option} ${request.text}',
+    ),
+    problems: problems,
+  );
+
+  @override
+  Future<AnalyzeAgainResponse> analyzeAgain(
+    ServiceCall call,
+    AnalyzeAgainRequest request,
+  ) async => AnalyzeAgainResponse(
+    analysis: _answer('again ${request.analysisUuid}'),
+    problems: problems,
+  );
+
+  @override
   Future<GetAnalysesResponse> getAnalyses(
     ServiceCall call,
     GetAnalysesRequest request,
@@ -84,6 +105,11 @@ void main() {
     final requests = {
       'start t q': () => analyses.start('t', 'q'),
       'retry a': () => analyses.retry('a'),
+      // Zero has to be sent too
+      'correct a 0 option 0 ': () => analyses.correct('a', 0, option: 0),
+      'correct a 3 text 0 120': () => analyses.correct('a', 3, text: '120'),
+      'correct a 3 notMentioned 0 ': () => analyses.correct('a', 3),
+      'again a': () => analyses.again('a'),
       'list t': () async => (await analyses.list('t')).single,
     };
     for (final MapEntry(key: want, value: request) in requests.entries) {

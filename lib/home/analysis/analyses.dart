@@ -1,3 +1,5 @@
+import 'package:flutter/foundation.dart';
+
 import '../../generated/cvc/transcription/analysis/v1/analysis.pbgrpc.dart';
 import '../../generated/cvc/transcription/analysis/v1/types.pb.dart';
 import '../../generated/cvc/transcription/util/problem.pb.dart';
@@ -5,8 +7,8 @@ import '../../session.dart';
 import '../trees/trees.dart';
 
 /// The requests for answering the questions of a tree from a transcription. They need at
-/// least the STAFF privileges, the server checks that. Everyone from staff can see all of
-/// them.
+/// least the STAFF privileges, and [correct] and [again] need DOCTOR. The server checks
+/// that. Everyone from staff can see all of them.
 ///
 /// The server gets the answers, so it goes on when the app is closed. All of them throw a
 /// [RequestException] if they don't work, except [watch].
@@ -17,6 +19,12 @@ class Analyses {
 
   /// To pick one from
   final Trees trees;
+
+  /// Tells when [canCorrect] may have changed
+  Listenable get permissions => trees.permissions;
+
+  /// If they can use [correct] and [again]. The same people can make trees.
+  bool get canCorrect => trees.canMake;
 
   Future<T> _request<T>(
     String failure,
@@ -60,6 +68,43 @@ class Analyses {
       failure,
       (client) =>
           client.retryAnalysis(RetryAnalysisRequest(analysisUuid: uuid)),
+    );
+    _check(response.hasAnalysis(), response.problems.problems, failure);
+    return response.analysis;
+  }
+
+  /// Changes the answer to a question, by its index. Without an [option] or [text] it
+  /// wasn't mentioned. If the answer is another one, the answers to the questions that
+  /// follow it are thrown out, and the AI answers the ones that apply now.
+  Future<Analysis> correct(
+    String uuid,
+    int question, {
+    int? option,
+    String? text,
+  }) async {
+    const failure = 'Unable to save the answer';
+    final response = await _request(
+      failure,
+      (client) => client.correctAnswer(
+        CorrectAnswerRequest(
+          analysisUuid: uuid,
+          question: question,
+          option: option,
+          text: text,
+          notMentioned: option == null && text == null ? true : null,
+        ),
+      ),
+    );
+    _check(response.hasAnalysis(), response.problems.problems, failure);
+    return response.analysis;
+  }
+
+  /// Answers everything again in one that is done, except for what was corrected
+  Future<Analysis> again(String uuid) async {
+    const failure = 'Unable to analyze it again';
+    final response = await _request(
+      failure,
+      (client) => client.analyzeAgain(AnalyzeAgainRequest(analysisUuid: uuid)),
     );
     _check(response.hasAnalysis(), response.problems.problems, failure);
     return response.analysis;

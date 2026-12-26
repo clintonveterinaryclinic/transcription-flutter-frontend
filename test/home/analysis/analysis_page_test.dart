@@ -54,7 +54,10 @@ void main() {
       ),
     );
     expect(find.text('Answering…'), findsNWidgets(2));
-    expect(find.text('Copy answers'), findsNothing);
+    // Not while there are answers missing
+    expect(find.textContaining('when all of them are there'), findsOneWidget);
+    final copy = find.widgetWithText(FilledButton, 'Copy answers');
+    expect(tester.widget<FilledButton>(copy).enabled, isFalse);
 
     await receive(tester, makeAnalysis(questions: questions));
     expect(find.text('Answering…'), findsNothing);
@@ -66,6 +69,8 @@ void main() {
     expect(left('Rate'), greaterThan(left('Heartbeat?')));
 
     // Only for the one below 60%
+    analyses.trees.isDoctor.value = false;
+    await tester.pump();
     await tester.tap(find.text('Unsure'));
     await tester.pumpAndSettle();
     expect(find.textContaining('only 45% sure'), findsOneWidget);

@@ -47,6 +47,20 @@ class FakeAnalyses extends Analyses {
   Future<Analysis> retry(String uuid) =>
       _answer('retry', uuid, makeAnalysis(state: AnalysisState.RUNNING));
 
+  /// What [correct] and [again] answer
+  Analysis changed = makeAnalysis(state: AnalysisState.RUNNING);
+
+  @override
+  Future<Analysis> correct(
+    String uuid,
+    int question, {
+    int? option,
+    String? text,
+  }) => _answer('correct $uuid $question', '$option $text', changed);
+
+  @override
+  Future<Analysis> again(String uuid) => _answer('again', uuid, changed);
+
   @override
   Future<List<Analysis>> list(String transcriptionUuid) =>
       _answer('list', transcriptionUuid, earlier);
