@@ -1,0 +1,29 @@
+syntax = "proto3";
+
+package cvc.transcription.user.v1;
+
+message User {
+  string          uuid       = 1;
+  string          username   = 7;
+  string          first_name = 2;
+  string          last_name  = 3;
+  optional string alias      = 4;
+  optional int32  user_code  = 5;
+  Privileges      privileges = 6;
+  State           state      = 8;
+}
+
+enum Privileges {
+  NONE   = 0;
+  GUEST  = 1;
+  STAFF  = 2;
+  DOCTOR = 3;
+  ADMIN  = 4;
+}
+
+enum State {
+  PENDING_APPROVAL = 0;
+  DELETED          = 1;
+  DISABLED         = 2;
+  ACTIVE           = 3;
+}

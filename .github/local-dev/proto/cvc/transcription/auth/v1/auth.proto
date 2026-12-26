@@ -1,0 +1,57 @@
+syntax = "proto3";
+
+package cvc.transcription.auth.v1;
+
+import "cvc/transcription/util/problem.proto";
+import "cvc/transcription/auth/v1/types.proto";
+
+service Auth {
+
+  // Watch your active sessions. Sends them right away, then again when they change
+  // or expire. The ones that expire first are at the top.
+  // Ends with UNAUTHENTICATED when this session does.
+  rpc WatchSessions(GetSessionsRequest) returns (stream GetSessionsResponse);
+
+  // Get details about this session
+  rpc GetThisSession(GetThisSessionRequest) returns (GetThisSessionResponse);
+
+  rpc LogoutHere(LogoutHereRequest) returns (LogoutHereResponse);
+
+  // Logout of a specific session
+  rpc LogoutSomewhere(LogoutSomewhereRequest) returns (LogoutSomewhereResponse);
+
+  // Logout of all sessions
+  rpc LogoutEverywhere(LogoutEverywhereRequest) returns (LogoutEverywhereResponse);
+}
+
+message GetSessionsRequest {}
+
+message GetSessionsResponse {
+  repeated cvc.transcription.auth.v1.Session sessions = 1;
+}
+
+message GetThisSessionRequest {}
+
+message GetThisSessionResponse {
+  Session session = 1;
+}
+
+message LogoutSomewhereRequest {
+  string session_uuid = 1;
+}
+
+message LogoutSomewhereResponse {
+  optional cvc.transcription.util.problem.Problem problem = 1;
+}
+
+message LogoutEverywhereRequest {}
+
+message LogoutEverywhereResponse {
+  optional cvc.transcription.util.problem.Problem problem = 1;
+}
+
+message LogoutHereRequest {}
+
+message LogoutHereResponse {
+  optional cvc.transcription.util.problem.Problem problem = 1;
+}

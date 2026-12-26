@@ -1,0 +1,157 @@
+syntax = "proto3";
+
+package cvc.transcription.user.v1;
+
+import "cvc/transcription/user/v1/types.proto";
+import "cvc/transcription/util/problem.proto";
+
+service UserService {
+  // Watch my details. Sends them right away, then again every time they change.
+  // Ends with UNAUTHENTICATED when this session does.
+  rpc WatchMyDetails(WatchMyDetailsRequest) returns (stream WatchMyDetailsResponse);
+
+  // Update details about the user.
+  rpc UpdateMyDetails(UpdateMyDetailsRequest) returns (UpdateMyDetailsResponse);
+
+  // Search for users based on the requesters permissions.
+  rpc SearchForUser(SearchForUserRequest) returns (SearchForUserResponse);
+}
+
+// Manage other users. Every request needs ADMIN privileges.
+service UserAdmin {
+  // Search for users in every state.
+  rpc SearchForUser(SearchForUserRequest) returns (SearchForUserResponse);
+
+  // Add a new user. They are ACTIVE, so they can log in right away.
+  rpc RegisterUser(RegisterUserRequest) returns (RegisterUserResponse);
+
+  // Update the details of a user. Only changes the fields that are sent.
+  rpc UpdateUser(UpdateUserRequest) returns (UpdateUserResponse);
+
+  // Change the password of a user and log them out everywhere. Doesn't work on admins.
+  rpc ChangeUserPassword(ChangeUserPasswordRequest) returns (ChangeUserPasswordResponse);
+
+  // Unlock a user who used the wrong password too many times.
+  rpc ResetPasswordAttempts(ResetPasswordAttemptsRequest) returns (ResetPasswordAttemptsResponse);
+
+  // Approve, disable, or delete a user, and log them out everywhere. Admins can only be active or disabled.
+  rpc UpdateUserState(UpdateUserStateRequest) returns (UpdateUserStateResponse);
+
+  // Change the privileges of a user. The privileges of an admin can't be lowered.
+  rpc UpdateUserPermissions(UpdateUserPermissionsRequest) returns (UpdateUserPermissionsResponse);
+}
+
+message WatchMyDetailsRequest {}
+
+message WatchMyDetailsResponse {
+  cvc.transcription.user.v1.User details     = 1;
+
+  // What the user wants the AI to know about them in a chat. Not in User, because it's
+  // only for themselves. Empty if there isn't any.
+  string                         llm_context = 2;
+}
+
+message SearchForUserRequest {
+  string query = 1;
+}
+
+message SearchForUserResponse {
+  repeated cvc.transcription.user.v1.User users = 1;
+}
+
+message UpdateMyDetailsRequest {
+  optional string first_name  = 1;
+  optional string last_name   = 2;
+  optional string alias       = 3;
+
+  // What the AI should know about the user in a chat. Only used for new chats. Send an
+  // empty one to remove it.
+  optional string llm_context = 4;
+}
+
+message UpdateMyDetailsResponse {
+  oneof result {
+    cvc.transcription.util.problem.ProblemList problems = 1;
+    User                                       user     = 2;
+  }
+}
+
+message RegisterUserRequest {
+  // Used for logging in. Unique, not case sensitive.
+  string              username   = 1;
+  string              first_name = 2;
+  string              last_name  = 3;
+  optional string     alias      = 4;
+
+  // Must be unique and positive
+  optional int32      user_code  = 5;
+  string              password   = 6;
+  // Required. Optional so leaving it out isn't the same as NONE.
+  optional Privileges privileges = 7;
+}
+
+message RegisterUserResponse {
+  oneof result {
+    cvc.transcription.util.problem.ProblemList problems = 1;
+    User                                       user     = 2;
+  }
+}
+
+message UpdateUserRequest {
+  string          user_uuid  = 1;
+  optional string first_name = 2;
+  optional string last_name  = 3;
+  optional string alias      = 4;
+}
+
+message UpdateUserResponse {
+  oneof result {
+    cvc.transcription.util.problem.ProblemList problems = 1;
+    User                                       user     = 2;
+  }
+}
+
+message ChangeUserPasswordRequest {
+  string user_uuid = 1;
+  string password  = 2;
+}
+
+message ChangeUserPasswordResponse {
+  // Not set if the password was changed
+  optional cvc.transcription.util.problem.ProblemList problems = 1;
+}
+
+message ResetPasswordAttemptsRequest {
+  string user_uuid = 1;
+}
+
+message ResetPasswordAttemptsResponse {
+  // Not set if the attempts were reset
+  optional cvc.transcription.util.problem.ProblemList problems = 1;
+}
+
+message UpdateUserStateRequest {
+  string         user_uuid = 1;
+  // Required. Optional so leaving it out isn't the same as PENDING_APPROVAL.
+  optional State state     = 2;
+}
+
+message UpdateUserStateResponse {
+  oneof result {
+    cvc.transcription.util.problem.ProblemList problems = 1;
+    User                                       user     = 2;
+  }
+}
+
+message UpdateUserPermissionsRequest {
+  string              user_uuid  = 1;
+  // Required. Optional so leaving it out isn't the same as NONE.
+  optional Privileges privileges = 2;
+}
+
+message UpdateUserPermissionsResponse {
+  oneof result {
+    cvc.transcription.util.problem.ProblemList problems = 1;
+    User                                       user     = 2;
+  }
+}

@@ -18,6 +18,15 @@ Listening to a microphone uses [mp_audio_stream](https://pub.dev/packages/mp_aud
 
 It's only tested on Linux. The package also supports Android, Windows, iOS and macOS. The app itself doesn't work in a browser, because it uses gRPC without a proxy.
 
+## Windows
+The **Windows** workflow on GitHub makes the Windows app after every push to `main` and for every pull request. Changes to only `.md` files don't start it. It also runs the tests, and checks that the app opens its window. To start it by hand, open **Actions** → **Windows** → **Run workflow**.
+
+To get the app, open the run and download `transcription-frontend-windows` under **Artifacts**. GitHub deletes it after 90 days. Unzip it and start `frontend.exe`. It needs the other files in the folder, so keep them together. It isn't signed, so Windows can show a warning the first time.
+
+`local-dev` is another private repo, which the workflow can't read. It uses a copy of the protos in `.github/local-dev`. After updating `local-dev`, run `dart run tool/copy_protos.dart` and commit the changes together. If you forget it, the workflow fails and says so. Everything else still uses `local-dev`.
+
+After updating Flutter, also change `FLUTTER_VERSION` in `.github/workflows/windows.yml`.
+
 ## Protobuf
 The Dart code for the `.proto` files in `local-dev/proto` is generated into `lib/generated`, which is gitignored. Generate it after cloning, and again whenever a `.proto` file changes:
 ```

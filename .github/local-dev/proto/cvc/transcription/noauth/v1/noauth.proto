@@ -1,0 +1,34 @@
+syntax = "proto3";
+
+package cvc.transcription.noauth.v1;
+
+import "cvc/transcription/util/problem.proto";
+
+// Requests that can be made without a session token
+service NoAuth {
+  // Login with your username and password
+  rpc Login(LoginRequest) returns (LoginResponse);
+}
+
+message LoginRequest {
+  oneof public {
+    // Username of the person trying to login
+    string username  = 1;
+
+    // User code of the user trying to login
+    int32  user_code = 2;
+  }
+
+  // Password of the person trying to login
+  string password = 3;
+
+  // Device the user is logging in on
+  string device = 4;
+}
+
+message LoginResponse {
+  oneof result {
+    cvc.transcription.util.problem.ProblemList problems      = 1;
+    string                                     session_token = 2;
+  }
+}
