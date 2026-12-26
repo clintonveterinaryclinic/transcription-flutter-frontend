@@ -193,27 +193,33 @@ void main() {
     await tap(tester, find.text('Yes/No'));
     final ok = find.widgetWithText(FilledButton, 'OK');
     await tap(tester, ok);
-    // Not for yes or no
+    // Also for yes or no, that one is first because it's below the other question
     expect(find.text('Yes'), findsOneWidget);
-    expect(find.text(notMentioned), findsOneWidget);
+    expect(find.text(notMentioned), findsNWidgets(2));
     expect(button(notMentioned, 'Move or remove'), findsNothing);
-    const sent = 'Heartbeat?[Normal, Fast(Rate?), else(Why not?[Yes, No])]';
+    await tap(tester, button(notMentioned, 'Add a follow-up question').last);
+    await tester.enterText(input('Question'), 'Ask again?');
+    await tap(tester, find.text('Free Text'));
+    await tap(tester, ok);
+    const sent =
+        'Heartbeat?[Normal, Fast(Rate?), '
+        'else(Why not?[Yes, No, else(Ask again?)])]';
     expect(await saved(tester), (
       name: null,
       description: null,
       questions: '$sent Notes?',
     ));
 
-    // It stays when the options change, but not without options
+    // It stays when the options change or with yes or no, but not without options
     await tap(tester, find.text('Heartbeat?'));
     await tester.enterText(option(1), 'Fine');
     await tap(tester, ok);
     expect(find.text('Why not?'), findsOneWidget);
     await tap(tester, find.text('Heartbeat?'));
-    for (final type in ['Yes/No', 'Free Text']) {
-      await tap(tester, find.text(type));
-      expect(find.textContaining('"Fast" and "Not ment'), findsOneWidget);
-    }
+    await tap(tester, find.text('Yes/No'));
+    expect(find.textContaining('follow "Fast".'), findsOneWidget);
+    await tap(tester, find.text('Free Text'));
+    expect(find.textContaining('"Fast" and "Not ment'), findsOneWidget);
     await tap(tester, ok);
     expect(await saved(tester), (
       name: null,
@@ -273,7 +279,10 @@ void main() {
     await tap(tester, find.text('Yes/No'));
     await tap(tester, ok);
     await tap(tester, find.text('Notes?'));
-    expect(find.text('The answer is yes or no.'), findsOneWidget);
+    expect(
+      find.text('The answer is yes, no, or not mentioned.'),
+      findsOneWidget,
+    );
     await tap(tester, find.text('Free Text'));
     await tap(tester, ok);
     expect(find.text('Yes'), findsNothing);

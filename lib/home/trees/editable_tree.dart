@@ -26,8 +26,7 @@ class QuestionNode extends TreeNode {
   @override
   final List<OptionNode> children;
 
-  /// When the answer wasn't mentioned. Isn't used without options, and can't be added to
-  /// for yes or no.
+  /// When the answer wasn't mentioned. Isn't used without options.
   final NotMentionedNode notMentioned;
 
   static List<OptionNode> makeYesNo() => [
@@ -96,7 +95,7 @@ class TreeRow {
 }
 
 /// Everything in [nodes] and below it, from top to bottom. Not mentioned is left out
-/// if nothing follows it, and it's for yes or no or they can only read it.
+/// if nothing follows it and they can only read it.
 List<TreeRow> toRows(
   List<TreeNode> nodes, {
   required bool isReadOnly,
@@ -108,13 +107,8 @@ List<TreeRow> toRows(
     for (final node in nodes) ...[
       TreeRow(node, nodes, depth),
       ...below(node.children),
-      if (node
-          case QuestionNode(
-            children: [_, ...],
-            :final notMentioned,
-            :final isYesNo,
-          )
-          when !isReadOnly && !isYesNo || notMentioned.children.isNotEmpty)
+      if (node case QuestionNode(children: [_, ...], :final notMentioned)
+          when !isReadOnly || notMentioned.children.isNotEmpty)
         ...below([notMentioned]),
     ],
   ];

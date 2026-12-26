@@ -115,7 +115,7 @@ If the answer is another one, **all answers to the questions that follow it are 
 **Earlier analyses** opens the ones that were made before. Everyone from staff can see all of them. Later changes to a tree don't change them.
 
 ### Question trees
-The questions about an exam, for filling it in from a transcription. A question has a list of options, is yes or no, or is answered in free text. Every answer can have follow-up questions, which are only asked then. For example, one for dogs and another one for cats. Every question with a list of options also has **Not mentioned**, so don't add an option for that. For everything that isn't in the list, add an option like "Something else".
+The questions about an exam, for filling it in from a transcription. A question has a list of options, is yes or no, or is answered in free text. Every answer can have follow-up questions, which are only asked then. For example, one for dogs and another one for cats. Every question with a list of options or yes or no also has **Not mentioned**, so don't add an option for that. For everything that isn't in the list, add an option like "Something else".
 
 Open them in the profile. You can search by name, description, or username. Everyone can see all of them, but only the owner can edit or delete one, also if you're an admin. For that you need to be a doctor or higher. To change one of someone else, **Copy to my library** makes your own copy. Later changes to one of them don't change the other.
 

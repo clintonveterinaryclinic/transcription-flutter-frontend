@@ -107,7 +107,7 @@ class _QuestionDialogState extends State<QuestionDialog>
 
   /// With what they picked and typed. Empty options are left out.
   QuestionNode get _question => QuestionNode(_text.text.trim(), _children, [
-    if (_type == _Type.options) ...?widget.question?.notMentioned.children,
+    if (_type != _Type.freeText) ...?widget.question?.notMentioned.children,
   ]);
 
   List<OptionNode> get _children => switch (_type) {
@@ -146,7 +146,7 @@ class _QuestionDialogState extends State<QuestionDialog>
         if (option.children.isNotEmpty && !kept.contains(option.children))
           '"${option.text}"',
       if (widget.question?.notMentioned case final notMentioned?
-          when _type != _Type.options && notMentioned.children.isNotEmpty)
+          when _type == _Type.freeText && notMentioned.children.isNotEmpty)
         '"${notMentioned.text}"',
     ];
   }
@@ -227,7 +227,10 @@ class _QuestionDialogState extends State<QuestionDialog>
         ),
       ],
     ),
-    _Type.yesNo => Text('The answer is yes or no.', style: muted),
+    _Type.yesNo => Text(
+      'The answer is yes, no, or not mentioned.',
+      style: muted,
+    ),
     _Type.freeText => Text('The answer is in words or numbers.', style: muted),
   };
 
