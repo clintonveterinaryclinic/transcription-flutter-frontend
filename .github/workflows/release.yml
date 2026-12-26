@@ -13,6 +13,8 @@ env:
   FLUTTER_VERSION: 3.50.4
   PROTOC_VERSION: "37.1"
   PROTOC_SHA256: 45c8ba4bd45cee831504da9a1bd410e5c50e3a48bf658553de5586071e7640c0
+  # Which key the Android app has to be signed with. This isn't secret.
+  ANDROID_KEY_SHA256: 6242cc23345187c3d8f32d535a9e375ab347a850cc5ff0e4c9733ea952331a40
   TAG: ${{ github.ref_name }}
 
 defaults:
@@ -136,11 +138,25 @@ jobs:
       - name: Test
         run: flutter test
 
+      # Always the same one, or phones refuse to update the app. Debug builds look for it there.
+      - name: Get the key
+        env:
+          ANDROID_KEYSTORE: ${{ secrets.ANDROID_KEYSTORE }}
+        run: |
+          mkdir -p ~/.android
+          echo "$ANDROID_KEYSTORE" | base64 -d > ~/.android/debug.keystore
+
       # Only for 64-bit ARM, which is almost every phone. The others would make it a lot bigger.
       - name: Build
         run: |
           flutter build apk --debug --target-platform android-arm64 --build-name "${TAG#v}" --build-number "$GITHUB_RUN_NUMBER"
           mv build/app/outputs/flutter-apk/app-debug.apk "transcription-frontend-$TAG-android-debug.apk"
+
+      - name: Check the key
+        run: |
+          apksigner=$(ls "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -n 1)
+          "$apksigner" verify --print-certs "transcription-frontend-$TAG-android-debug.apk" | tee certificates.txt
+          grep -q "SHA-256 digest: $ANDROID_KEY_SHA256" certificates.txt
 
       # Only to pass it on to the release
       - uses: actions/upload-artifact@v7

@@ -30,9 +30,11 @@ The number has to be higher than the last one. The **Release** workflow then run
 
 Under **Releases** there is then:
 - `transcription-frontend-v1.2.0-windows.zip`, for Windows on x86. Unzip it and start `frontend.exe`. It needs the other files in the folder, so keep them together. It isn't signed, so Windows can show a warning the first time.
-- `transcription-frontend-v1.2.0-android-debug.apk`, for phones with 64-bit ARM. It's a debug version, which is slower and bigger than a normal one. Copy it to the phone and open it. Android asks if you allow installing apps from there. Every release is signed with a new key, so uninstall the old one before installing a newer one. That also logs you out.
+- `transcription-frontend-v1.2.0-android-debug.apk`, for phones with 64-bit ARM. It's a debug version, which is slower and bigger than a normal one. Copy it to the phone and open it. Android asks if you allow installing apps from there. To update it, open the APK of a newer release.
 
 `local-dev` is another private repo, which the workflow can't read. It uses a copy of the protos in `.github/local-dev`. After updating `local-dev`, run `dart run tool/copy_protos.dart` and commit the changes together. If you forget it, the workflow fails and says so. Everything else still uses `local-dev`.
+
+The APK is always signed with the same key, or phones refuse to update the app. The workflow gets it from the secret `ANDROID_KEYSTORE`, which is the keystore as base64, and checks the APK with `ANDROID_KEY_SHA256`. The secret can't be downloaded from GitHub, so keep a copy of the keystore somewhere safe. An app that was built on your own computer has a different key, so uninstall it before installing a release.
 
 After updating Flutter, also change `FLUTTER_VERSION` in `.github/workflows/release.yml`.
 
