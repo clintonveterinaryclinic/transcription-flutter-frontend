@@ -18,23 +18,23 @@ Listening to a microphone uses [mp_audio_stream](https://pub.dev/packages/mp_aud
 
 It's only tested on Linux. The package also supports Android, Windows, iOS and macOS. The app itself doesn't work in a browser, because it uses gRPC without a proxy.
 
-## Builds on GitHub
-Two workflows make the app after every push to `main` and for every pull request. Changes to only `.md` files don't start them. To start one by hand, open **Actions**, pick it, and click **Run workflow**. To get the app, open the run and download it under **Artifacts**.
+## Releases
+GitHub makes a release for every tag like `v1.2.0`. Nothing is built for other pushes. To release what is on `main`:
+```
+git switch main
+git pull
+git tag v1.2.0
+git push origin v1.2.0
+```
+The number has to be higher than the last one. The **Release** workflow then runs the tests and builds the app, which takes about 10 minutes. If something doesn't work, nothing is released. The version in the app comes from the tag, not from `pubspec.yaml`.
 
-| Workflow | Makes | Deleted after |
-| --- | --- | --- |
-| **Windows** | `transcription-frontend-windows`, for Windows on x86 | 90 days |
-| **Android** | `transcription-frontend-android-debug`, an APK for phones with 64-bit ARM | 7 days |
+Under **Releases** there is then:
+- `transcription-frontend-v1.2.0-windows.zip`, for Windows on x86. Unzip it and start `frontend.exe`. It needs the other files in the folder, so keep them together. It isn't signed, so Windows can show a warning the first time.
+- `transcription-frontend-v1.2.0-android-debug.apk`, for phones with 64-bit ARM. It's a debug version, which is slower and bigger than a normal one. Copy it to the phone and open it. Android asks if you allow installing apps from there. Every release is signed with a new key, so uninstall the old one before installing a newer one. That also logs you out.
 
-Both run the tests first.
+`local-dev` is another private repo, which the workflow can't read. It uses a copy of the protos in `.github/local-dev`. After updating `local-dev`, run `dart run tool/copy_protos.dart` and commit the changes together. If you forget it, the workflow fails and says so. Everything else still uses `local-dev`.
 
-**Windows** also checks that the app opens its window. Unzip the app and start `frontend.exe`. It needs the other files in the folder, so keep them together. It isn't signed, so Windows can show a warning the first time.
-
-**Android** makes a debug version, which is slower and bigger than a normal one. It's only for trying the app. Unzip it, copy `app-debug.apk` to the phone and open it. Android asks if you allow installing apps from there. Every build is signed with a new key, so uninstall the old one before installing a newer one. That also logs you out.
-
-`local-dev` is another private repo, which the workflows can't read. They use a copy of the protos in `.github/local-dev`. After updating `local-dev`, run `dart run tool/copy_protos.dart` and commit the changes together. If you forget it, the workflows fail and say so. Everything else still uses `local-dev`.
-
-After updating Flutter, also change `FLUTTER_VERSION` in both files in `.github/workflows`.
+After updating Flutter, also change `FLUTTER_VERSION` in `.github/workflows/release.yml`.
 
 ## Protobuf
 The Dart code for the `.proto` files in `local-dev/proto` is generated into `lib/generated`, which is gitignored. Generate it after cloning, and again whenever a `.proto` file changes:

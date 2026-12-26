@@ -1,0 +1,183 @@
+# Makes a release for every pushed tag like v1.2.0. Tests the app, and builds it for Windows
+# and Android. Nothing is released if one of them doesn't work.
+name: Release
+
+on:
+  push:
+    tags: ["v[0-9]+.[0-9]+.[0-9]+"]
+
+permissions:
+  contents: read
+
+env:
+  FLUTTER_VERSION: 3.50.4
+  PROTOC_VERSION: "37.1"
+  PROTOC_SHA256: 45c8ba4bd45cee831504da9a1bd410e5c50e3a48bf658553de5586071e7640c0
+  TAG: ${{ github.ref_name }}
+
+defaults:
+  run:
+    # Also on Windows, it has Git Bash. It stops at the first error.
+    shell: bash
+
+jobs:
+  windows:
+    name: Windows
+    runs-on: windows-2025
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v7
+
+      # It's another private repo, which this can't read
+      - name: Use the copy of the protos from local-dev
+        run: |
+          if [ "$(cat .github/local-dev/version)" != "$(git rev-parse HEAD:local-dev)" ]; then
+            echo "::error::local-dev was updated. Run dart run tool/copy_protos.dart, and commit the changes."
+            exit 1
+          fi
+          mkdir -p local-dev
+          cp -r .github/local-dev/proto local-dev/
+
+      - name: Install Flutter
+        run: |
+          git clone --quiet --depth 1 --branch "$FLUTTER_VERSION" https://github.com/flutter/flutter.git "$RUNNER_TEMP/flutter"
+          echo "$RUNNER_TEMP\\flutter\\bin" >> "$GITHUB_PATH"
+
+      - name: Install protoc
+        run: |
+          cd "$RUNNER_TEMP"
+          curl -sSfL -o protoc.zip "https://github.com/protocolbuffers/protobuf/releases/download/v$PROTOC_VERSION/protoc-$PROTOC_VERSION-win64.zip"
+          echo "$PROTOC_SHA256  protoc.zip" | sha256sum -c
+          7z x -y -oprotoc protoc.zip > /dev/null
+          echo "$RUNNER_TEMP\\protoc\\bin" >> "$GITHUB_PATH"
+
+      - name: Install the packages
+        run: flutter pub get --enforce-lockfile
+
+      - name: Generate the code for the protos
+        run: dart run tool/apply_proto.dart
+
+      - name: Check the code
+        run: flutter analyze
+
+      - name: Test
+        run: flutter test
+
+      - name: Build
+        run: flutter build windows --release --build-name "${TAG#v}" --build-number "$GITHUB_RUN_NUMBER"
+
+      # Without them, it only starts on computers that already have the Visual C++ Runtime
+      - name: Add the Visual C++ Runtime
+        shell: pwsh
+        run: |
+          $vs = & "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe" -latest -products * -property installationPath
+          $crt = Get-ChildItem "$vs\VC\Redist\MSVC\*\x64\Microsoft.VC*.CRT" -Directory | Sort-Object FullName | Select-Object -Last 1
+          foreach ($name in 'msvcp140.dll', 'vcruntime140.dll', 'vcruntime140_1.dll') {
+            Copy-Item "$crt\$name" build\windows\x64\runner\Release -ErrorAction Stop
+          }
+
+      - name: Check that it starts
+        shell: pwsh
+        run: tool\check_windows.ps1
+
+      # With a folder in it, so unzipping doesn't scatter the files
+      - name: Zip
+        run: |
+          mv build/windows/x64/runner/Release transcription-frontend
+          7z a "transcription-frontend-$TAG-windows.zip" transcription-frontend > /dev/null
+
+      # Only to pass it on to the release
+      - uses: actions/upload-artifact@v7
+        with:
+          name: windows
+          path: transcription-frontend-*.zip
+          if-no-files-found: error
+          retention-days: 1
+
+  android:
+    name: Android
+    # Already has the Android SDK
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v7
+
+      # It's another private repo, which this can't read
+      - name: Use the copy of the protos from local-dev
+        run: |
+          if [ "$(cat .github/local-dev/version)" != "$(git rev-parse HEAD:local-dev)" ]; then
+            echo "::error::local-dev was updated. Run dart run tool/copy_protos.dart, and commit the changes."
+            exit 1
+          fi
+          mkdir -p local-dev
+          cp -r .github/local-dev/proto local-dev/
+
+      - name: Install Flutter
+        run: |
+          git clone --quiet --depth 1 --branch "$FLUTTER_VERSION" https://github.com/flutter/flutter.git "$RUNNER_TEMP/flutter"
+          echo "$RUNNER_TEMP/flutter/bin" >> "$GITHUB_PATH"
+
+      - name: Install protoc
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends protobuf-compiler
+
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - name: Install the packages
+        run: flutter pub get --enforce-lockfile
+
+      - name: Generate the code for the protos
+        run: dart run tool/apply_proto.dart
+
+      - name: Test
+        run: flutter test
+
+      # Only for 64-bit ARM, which is almost every phone. The others would make it a lot bigger.
+      - name: Build
+        run: |
+          flutter build apk --debug --target-platform android-arm64 --build-name "${TAG#v}" --build-number "$GITHUB_RUN_NUMBER"
+          mv build/app/outputs/flutter-apk/app-debug.apk "transcription-frontend-$TAG-android-debug.apk"
+
+      # Only to pass it on to the release
+      - uses: actions/upload-artifact@v7
+        with:
+          name: android
+          path: transcription-frontend-*.apk
+          if-no-files-found: error
+          retention-days: 1
+
+  release:
+    name: Release
+    needs: [windows, android]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          # Everything, to find the last release
+          fetch-depth: 0
+
+      - uses: actions/download-artifact@v8
+        with:
+          path: files
+          merge-multiple: true
+
+      - name: List the commits since the last release
+        run: |
+          if last=$(git describe --tags --abbrev=0 --match 'v[0-9]*' "$TAG^" 2> /dev/null); then
+            git log --no-merges --format='- %s' "$last..$TAG" > notes.md
+          else
+            echo "The first release" > notes.md
+          fi
+          cat notes.md
+
+      - name: Make the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$TAG" files/* --title "$TAG" --verify-tag --notes-file notes.md
