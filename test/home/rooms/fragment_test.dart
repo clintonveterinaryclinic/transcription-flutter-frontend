@@ -79,7 +79,11 @@ void main() {
           reason: label,
         );
       }
-      expect(isEnabled(tester, 'View transcription'), canView);
+      // It's only the latest one if the room isn't being recorded, also while paused
+      final view = buttons.contains('Stop')
+          ? 'View transcription'
+          : 'View latest transcription';
+      expect(isEnabled(tester, view), canView);
     }
 
     await show(tester, [room()]);
@@ -114,7 +118,7 @@ void main() {
       ('stop', 'a'),
     ]);
 
-    await tester.tap(find.text('View transcription'));
+    await tester.tap(find.text('View latest transcription'));
     await tester.pump(const Duration(seconds: 1));
     expect(recorder.requests.last, ('watch', 'a'));
   });

@@ -44,6 +44,8 @@ class _RoomsFragmentState extends State<RoomsFragment> {
 
   Widget _room(Room room) {
     final last = room.hasTranscription() ? room.transcription : null;
+    // Also while it's paused
+    final isRecording = last != null && last.state != RecordingState.STOPPED;
     return Card(
       key: ValueKey(room.uuid),
       margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
@@ -54,7 +56,7 @@ class _RoomsFragmentState extends State<RoomsFragment> {
           children: [
             Text(room.name, style: Theme.of(context).textTheme.titleMedium),
             const SizedBox(height: 4),
-            if (last != null && last.state != RecordingState.STOPPED)
+            if (isRecording)
               RecordingStatus(last)
             else
               Text(
@@ -84,7 +86,11 @@ class _RoomsFragmentState extends State<RoomsFragment> {
                           last,
                         ),
                   icon: const Icon(Icons.edit_note),
-                  label: const Text('View transcription'),
+                  label: Text(
+                    isRecording
+                        ? 'View transcription'
+                        : 'View latest transcription',
+                  ),
                 ),
               ],
             ),

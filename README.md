@@ -84,7 +84,7 @@ The server and session token are saved, so you stay logged in after closing the 
 ### Recording
 Start recording in the Rooms menu. The server does it, so it goes on when you close the app, and everyone sees it. Anyone can pause or stop what someone else started.
 
-**View transcription** shows the last one of that room, live if it's still recording. What is being said right now is gray and can still change. It keeps scrolling along, unless you scroll up. Older ones, also of rooms that were deleted, are in the Transcriptions menu.
+**View transcription** shows what is said in that room, live while it's recording. When it isn't, the button is **View latest transcription** and shows the last one. What is being said right now is gray and can still change. It keeps scrolling along, unless you scroll up. Older ones, also of rooms that were deleted, are in the Transcriptions menu.
 
 If the microphone or the transcription service doesn't work, the room says why. What is said until that's solved is lost. Only text is saved, never the audio.
 

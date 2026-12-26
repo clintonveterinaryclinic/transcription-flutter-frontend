@@ -307,7 +307,7 @@ void main() {
             WatchRoomsResponse(rooms: [Room(transcription: stopped)]),
           );
           await tester.pumpAndSettle();
-          await tester.tap(find.text('View transcription'));
+          await tester.tap(find.text('View latest transcription'));
           session.transcription.add(
             WatchTranscriptionResponse(
               transcription: stopped,
