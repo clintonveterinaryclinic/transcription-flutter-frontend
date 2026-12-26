@@ -2,7 +2,7 @@
 //
 // Usage: dart run tool/copy_protos.dart
 //
-// local-dev is another private repo, which the build on GitHub can't read. Run this after
+// The build on GitHub doesn't download local-dev, it uses this copy. Run this after
 // updating local-dev, and commit the changes together. The build fails if you forget it.
 import 'dart:io';
 

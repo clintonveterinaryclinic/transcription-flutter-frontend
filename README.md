@@ -5,7 +5,7 @@ Frontend for the transcription project, written in Flutter.
 ```
 git clone --recurse-submodules https://github.com/clintonveterinaryclinic/transcription-flutter-frontend.git
 ```
-Then [generate the Dart code](#protobuf) and run `flutter run`. You also need a running [server](https://github.com/clintonveterinaryclinic/transcription-server). In development, log in to `localhost:8081` as `admin` with the password `password`.
+Then run `make run`. It [generates the Dart code](#protobuf) and starts the app. `make help` shows what else there is, like `make build`. You also need a running [server](https://github.com/clintonveterinaryclinic/transcription-server). In development, log in to `localhost:8081` as `admin` with the password `password`.
 
 Shared protos, env files, Bruno requests and the compose stack are in the `local-dev` submodule. See its README for ports and how to change them.
 
@@ -32,14 +32,14 @@ Under **Releases** there is then:
 - `transcription-frontend-v1.2.0-windows.zip`, for Windows on x86. Unzip it and start `frontend.exe`. It needs the other files in the folder, so keep them together. It isn't signed, so Windows can show a warning the first time.
 - `transcription-frontend-v1.2.0-android-debug.apk`, for phones with 64-bit ARM. It's a debug version, which is slower and bigger than a normal one. Copy it to the phone and open it. Android asks if you allow installing apps from there. To update it, open the APK of a newer release.
 
-`local-dev` is another private repo, which the workflow can't read. It uses a copy of the protos in `.github/local-dev`. After updating `local-dev`, run `dart run tool/copy_protos.dart` and commit the changes together. If you forget it, the workflow fails and says so. Everything else still uses `local-dev`.
+The workflow doesn't download `local-dev`. It uses a copy of the protos in `.github/local-dev`. After updating `local-dev`, run `make copy-protos` and commit the changes together. If you forget it, the workflow fails and says so. Everything else still uses `local-dev`.
 
 The APK is always signed with the same key, or phones refuse to update the app. The workflow gets it from the secret `ANDROID_KEYSTORE`, which is the keystore as base64, and checks the APK with `ANDROID_KEY_SHA256`. The secret can't be downloaded from GitHub, so keep a copy of the keystore somewhere safe. An app that was built on your own computer has a different key, so uninstall it before installing a release.
 
 After updating Flutter, also change `FLUTTER_VERSION` in `.github/workflows/release.yml`.
 
 ## Protobuf
-The Dart code for the `.proto` files in `local-dev/proto` is generated into `lib/generated`, which is gitignored. Generate it after cloning, and again whenever a `.proto` file changes:
+The Dart code for the `.proto` files in `local-dev/proto` is generated into `lib/generated`, which is gitignored. Generate it after cloning, and again whenever a `.proto` file changes. `make proto` does the same:
 ```
 dart run tool/apply_proto.dart
 ```
@@ -196,7 +196,6 @@ In the generated code, the field of a problem is called `field_3`, because `fiel
 
 ## Tests
 ```
-flutter analyze
-flutter test
+make test
 ```
-They don't need a server or a speaker, and never make a sound.
+This also runs `flutter analyze`. The tests don't need a server or a speaker, and never make a sound.

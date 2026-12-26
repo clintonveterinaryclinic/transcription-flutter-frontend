@@ -30,7 +30,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
-      # It's another private repo, which this can't read
+      # Made with tool/copy_protos.dart
       - name: Use the copy of the protos from local-dev
         run: |
           if [ "$(cat .github/local-dev/version)" != "$(git rev-parse HEAD:local-dev)" ]; then
@@ -104,7 +104,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
-      # It's another private repo, which this can't read
+      # Made with tool/copy_protos.dart
       - name: Use the copy of the protos from local-dev
         run: |
           if [ "$(cat .github/local-dev/version)" != "$(git rev-parse HEAD:local-dev)" ]; then
