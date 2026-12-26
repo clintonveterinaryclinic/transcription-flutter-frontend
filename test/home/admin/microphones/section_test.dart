@@ -39,6 +39,32 @@ class FakeMicrophoneAdmin extends MicrophoneAdmin {
     return audio.stream;
   }
 
+  /// Every change to a server that was asked for
+  final serverRequests = <Object>[];
+  RequestException? serverError;
+
+  Future<MicrophoneServer> _answer(Object request, String? name) async {
+    serverRequests.add(request);
+    if (serverError case final error?) throw error;
+    return MicrophoneServer(name: name);
+  }
+
+  @override
+  Future<MicrophoneServer> addServer({
+    required String name,
+    required String url,
+  }) => _answer(('add', name, url), name);
+
+  @override
+  Future<MicrophoneServer> editServer(
+    String uuid, {
+    String? name,
+    String? url,
+  }) => _answer((uuid, name, url), name);
+
+  @override
+  Future<void> deleteServer(String uuid) => _answer(('delete', uuid), null);
+
   @override
   Future<MicrophoneSettings> updateSettings(
     MicrophoneId id, {
@@ -78,6 +104,7 @@ void main() {
   }) => MicrophoneServer(
     uuid: 'reception',
     name: 'Reception',
+    url: 'http://10.0.0.5:50051',
     online: online,
     microphones: [
       for (final name in names)
@@ -151,7 +178,11 @@ void main() {
       expect(find.byType(CircularProgressIndicator), findsOneWidget);
       admin.watches.single.add([]);
       await tester.pumpAndSettle();
-      expect(find.text('There are no microphone servers yet'), findsOneWidget);
+      final empty = find.text('There are no microphone servers yet');
+      expect(
+        tester.getCenter(empty),
+        tester.getCenter(find.byType(MicrophonesSection)),
+      );
 
       admin.watches.single.add([
         reception(),
@@ -159,7 +190,7 @@ void main() {
         MicrophoneServer(name: 'Kennel', uuid: 'kennel'),
       ]);
       await tester.pumpAndSettle();
-      expect(find.text('There are no microphone servers yet'), findsNothing);
+      expect(empty, findsNothing);
       expect(button('Reception', 'Online'), findsOneWidget);
       expect(button('Yeti', 'port of Yeti'), findsOneWidget);
       expect(tile('Snowball'), findsOneWidget);
@@ -220,6 +251,75 @@ void main() {
       await hear(tester, chunk(0, sample: 32767));
       expect(find.text('Too loud, lower the gain'), findsOneWidget);
       expect(tester.takeException(), isNull);
+    });
+  });
+
+  group('servers', () {
+    final dialog = find.byType(AlertDialog);
+    final delete = find.byTooltip('Delete Reception');
+    Finder input(String label) => find.widgetWithText(TextFormField, label);
+    Future<void> tap(WidgetTester tester, Finder finder) async {
+      await tester.tap(finder);
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('can be added', (tester) async {
+      await open(tester, []);
+      await tap(tester, find.text('Add microphone server').first);
+      await tester.enterText(input('Name'), 'Reception');
+      await tester.enterText(input('URL'), ' http://10.0.0.5:50051 ');
+      await tap(tester, find.text('Add'));
+      expect(admin.serverRequests, [
+        ('add', 'Reception', 'http://10.0.0.5:50051'),
+      ]);
+      expect(dialog, findsNothing);
+      expect(find.text('Reception was added'), findsOneWidget);
+    });
+
+    testWidgets('show what is wrong on the input', (tester) async {
+      await open(tester, []);
+      await tap(tester, find.text('Add microphone server').first);
+      admin.serverError = RequestException(
+        'Required',
+        problems: [Problem(field_3: Field.URL, message: 'Required')],
+      );
+      await tap(tester, find.text('Add'));
+      expect(admin.serverRequests, [('add', '', '')]);
+      expect(
+        find.descendant(of: input('URL'), matching: find.text('Required')),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('only send what was edited', (tester) async {
+      await open(tester, [reception()]);
+      expect(find.text('http://10.0.0.5:50051'), findsOneWidget);
+      await tap(tester, find.text('Reception'));
+      await tester.enterText(input('URL'), 'http://10.0.0.6:50051');
+      await tap(tester, find.text('Save'));
+      expect(admin.serverRequests, [
+        ('reception', null, 'http://10.0.0.6:50051'),
+      ]);
+    });
+
+    testWidgets('ask before they are deleted', (tester) async {
+      await open(tester, [reception()]);
+      await tap(tester, delete);
+      await tap(tester, find.text('Cancel'));
+      expect(admin.serverRequests, isEmpty);
+
+      await tap(tester, delete);
+      await tap(tester, find.text('Delete'));
+      expect(admin.serverRequests, [('delete', 'reception')]);
+      expect(find.text('Reception was deleted'), findsOneWidget);
+    });
+
+    testWidgets('show why they were not deleted', (tester) async {
+      await open(tester, [reception()]);
+      admin.serverError = const RequestException('Not found');
+      await tap(tester, delete);
+      await tap(tester, find.text('Delete'));
+      expect(find.text('Not found'), findsOneWidget);
     });
   });
 

@@ -132,9 +132,18 @@ void main() {
       await tester.pump();
       await tester.pump();
       expect(find.byType(CircularProgressIndicator), findsOneWidget);
-      expect(find.text('Add room'), findsNothing);
+      // Already there, but it needs both
+      final add = find.text('Add room');
+      final position = tester.getRect(add);
+      await tester.tap(add);
+      await tester.pump();
+      expect(dialog, findsNothing);
       microphones.servers.add([]);
-      await tester.pumpAndSettle();
+      await tester.pump();
+      await tester.pump();
+      // Without an animation
+      expect(tester.getRect(add), position);
+      expect(tester.hasRunningAnimations, isFalse);
       expect(find.text('There are no rooms yet'), findsOneWidget);
 
       admin.watches.single.add([room('Exam 1')]);

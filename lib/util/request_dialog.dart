@@ -5,7 +5,7 @@ import '../generated/cvc/transcription/util/problem.pb.dart';
 import '../session.dart';
 import 'problems.dart';
 
-enum _InputKind { words, username, number, choice, password, readOnly }
+enum _InputKind { words, username, url, number, choice, password, readOnly }
 
 /// An input of a [RequestDialog], for a field of its request
 class RequestInput {
@@ -18,6 +18,10 @@ class RequestInput {
     : value = '',
       choices = const {},
       _kind = _InputKind.username;
+
+  const RequestInput.url(this.field, this.label, {this.value = ''})
+    : choices = const {},
+      _kind = _InputKind.url;
 
   /// Only digits, that fit in an int32
   const RequestInput.number(this.field, this.label)
@@ -239,9 +243,11 @@ class _RequestDialogState extends State<RequestDialog> {
       textCapitalization: input._kind == _InputKind.words
           ? TextCapitalization.words
           : TextCapitalization.none,
-      keyboardType: input._kind == _InputKind.number
-          ? TextInputType.number
-          : null,
+      keyboardType: switch (input._kind) {
+        _InputKind.number => TextInputType.number,
+        _InputKind.url => TextInputType.url,
+        _ => null,
+      },
       inputFormatters: [
         if (input._kind == _InputKind.number) ...[
           FilteringTextInputFormatter.digitsOnly,

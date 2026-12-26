@@ -31,6 +31,48 @@ class FakeMicrophones extends MicrophoneAdminServiceBase {
   UpdateMicrophoneSettingsRequest? update;
   late UpdateMicrophoneSettingsResponse updateResponse;
 
+  AddMicrophoneServerRequest? added;
+  EditMicrophoneServerRequest? edited;
+  DeleteMicrophoneServerRequest? deleted;
+
+  /// What the requests for servers answer
+  Problem? problem;
+  ProblemList? get _problems =>
+      problem == null ? null : ProblemList(problems: [problem!]);
+
+  @override
+  Future<AddMicrophoneServerResponse> addMicrophoneServer(
+    ServiceCall call,
+    AddMicrophoneServerRequest request,
+  ) async {
+    added = request;
+    return problem == null
+        ? AddMicrophoneServerResponse(
+            microphoneServer: MicrophoneServer(name: request.name),
+          )
+        : AddMicrophoneServerResponse(problems: _problems);
+  }
+
+  @override
+  Future<EditMicrophoneServerResponse> editMicrophoneServer(
+    ServiceCall call,
+    EditMicrophoneServerRequest request,
+  ) async {
+    edited = request;
+    return problem == null
+        ? EditMicrophoneServerResponse(microphoneServer: MicrophoneServer())
+        : EditMicrophoneServerResponse(problems: _problems);
+  }
+
+  @override
+  Future<DeleteMicrophoneServerResponse> deleteMicrophoneServer(
+    ServiceCall call,
+    DeleteMicrophoneServerRequest request,
+  ) async {
+    deleted = request;
+    return DeleteMicrophoneServerResponse(problem: problem);
+  }
+
   @override
   Stream<WatchMicrophoneServersResponse> watchMicrophoneServers(
     ServiceCall call,
@@ -108,6 +150,31 @@ void main() {
         ['Reception'],
       ]),
     );
+  });
+
+  test('adds, edits and deletes a server', () async {
+    final added = await admin.addServer(name: 'Front', url: 'http://a:1');
+    expect(added.name, 'Front');
+    expect(microphones.added!.url, 'http://a:1');
+
+    await admin.editServer('server', url: 'http://b:1');
+    expect(microphones.edited!.microphoneServerUuid, 'server');
+    expect(microphones.edited!.hasName(), isFalse);
+    expect(microphones.edited!.url, 'http://b:1');
+
+    await admin.deleteServer('server');
+    expect(microphones.deleted!.microphoneServerUuid, 'server');
+  });
+
+  test('servers throw the problems', () async {
+    microphones.problem = Problem(field_3: Field.URL, message: 'Taken');
+    for (final request in [
+      () => admin.addServer(name: '', url: ''),
+      () => admin.editServer('server', url: ''),
+      () => admin.deleteServer('server'),
+    ]) {
+      await expectLater(request(), fails('Taken'));
+    }
   });
 
   test('streams audio until canceled', () async {

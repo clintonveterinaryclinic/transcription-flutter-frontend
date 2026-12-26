@@ -38,10 +38,10 @@ This needs `protoc` on your `PATH`:
 | Profile | Everyone | Your details, which update by themselves. Edit them, or log out. |
 | Admin, Users | Admins | Search for users in every state, add new ones, and open their page |
 | Admin, Rooms | Admins | Every room and its microphone. Add, edit, or delete them. |
-| Admin, Microphones | Admins | Every microphone server and its microphones. Listen to one, and change its settings. |
+| Admin, Microphones | Admins | Every microphone server and its microphones. Add, edit, or delete servers, listen to a microphone, and change its settings. |
 | User | Whoever can search | Someone's details. Admins can also change their state, privileges, details, and password, and reset their password attempts. |
 
-Staff and doctors are allowed to search for users too, but only the Admin menu opens the search. Microphone servers can't be added, edited or deleted in the app yet.
+Staff and doctors are allowed to search for users too, but only the Admin menu opens the search.
 
 Hiding a menu or button is only for looks. The server checks the privileges for every request.
 
@@ -62,6 +62,11 @@ Click a room to change its name or microphone. A microphone can only be in one r
 
 Deleting a room can't be undone.
 
+### Microphone servers
+Click a server to change its name or URL. The URL needs the port of the microphone server, like `http://10.0.0.5:50051`. A new one shows as offline until the transcription server is connected to it, which tries again every 5 seconds.
+
+Deleting one can't be undone, and removes its microphones from their rooms.
+
 ### Listening to a microphone
 You hear one microphone at a time, live. A bar at the bottom shows that you're listening, how loud it is, and if it's too loud or silent. Settings are changed right away, so you can hear what they do. They are saved for everyone, not only for you.
 
@@ -80,7 +85,7 @@ Audio is never saved. About 120 ms is kept in memory, so it doesn't stutter. If 
 | `lib/home/admin` | What only admins can do. `fragment.dart` has the tabs. |
 | `lib/home/admin/live_list.dart` | A list that the server keeps up to date, like the rooms |
 | `lib/home/admin/rooms` | The rooms, and the popup to add or edit one |
-| `lib/home/admin/microphones` | The microphone servers, listening, and the settings of a microphone |
+| `lib/home/admin/microphones` | The microphone servers and the popup to add or edit one, listening, and the settings of a microphone |
 | `lib/audio` | Playing live audio, and measuring how loud it is |
 | `lib/util` | Popups for requests, showing problems, connecting, and secure storage |
 | `lib/generated` | Generated from the protos. Not committed, don't edit it. |

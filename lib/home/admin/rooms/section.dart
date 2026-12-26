@@ -133,13 +133,12 @@ class _RoomsSectionState extends State<RoomsSection> {
       final isLoaded = rooms != null && servers != null;
       final isDisconnected = _rooms.isDisconnected || _servers.isDisconnected;
       return Scaffold(
-        floatingActionButton: isLoaded
-            ? FloatingActionButton.extended(
-                onPressed: _add,
-                icon: const Icon(Icons.add),
-                label: const Text('Add room'),
-              )
-            : null,
+        // Always there, because Flutter animates it when it's added later
+        floatingActionButton: FloatingActionButton.extended(
+          onPressed: isLoaded ? _add : null,
+          icon: const Icon(Icons.add),
+          label: const Text('Add room'),
+        ),
         body: Center(
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 600),
