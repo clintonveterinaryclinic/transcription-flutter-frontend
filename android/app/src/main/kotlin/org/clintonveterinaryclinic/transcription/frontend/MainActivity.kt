@@ -1,4 +1,4 @@
-package com.example.frontend
+package org.clintonveterinaryclinic.transcription.frontend
 
 import io.flutter.embedding.android.FlutterActivity
 
