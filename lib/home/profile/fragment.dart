@@ -1,8 +1,12 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../generated/cvc/transcription/user/v1/types.pb.dart' show User;
+import '../../generated/cvc/transcription/util/problem.pb.dart' show Field;
 import '../../session.dart';
+import '../../util/request_dialog.dart';
 import '../my_details.dart';
+import '../trees/trees.dart';
+import '../trees/trees_page.dart';
 import '../users/edit_dialog.dart';
 import '../users/user_details.dart';
 
@@ -27,6 +31,22 @@ class _ProfileFragmentState extends State<ProfileFragment> {
     user: user,
     save: widget.session.updateMyDetails,
   );
+
+  Future<void> _editLlmContext() => RequestDialog(
+    title: 'About you, for the AI',
+    message:
+        'The AI gets this in every new chat. For example what you do here, or '
+        'how you like your notes. Admins can see it in your chats.',
+    inputs: [
+      RequestInput.text(
+        Field.LLM_CONTEXT,
+        'About you (optional)',
+        value: widget.me.llmContext,
+      ),
+    ],
+    submit: (edited) =>
+        widget.session.updateMyDetails(llmContext: edited[Field.LLM_CONTEXT]),
+  ).show(context);
 
   Future<void> _logout() async {
     setState(() => _loggingOut = true);
@@ -71,6 +91,18 @@ class _ProfileFragmentState extends State<ProfileFragment> {
                     onPressed: () => _edit(user),
                     icon: const Icon(Icons.edit),
                     label: const Text('Edit profile'),
+                  ),
+                  if (widget.me.isStaff)
+                    OutlinedButton.icon(
+                      onPressed: _editLlmContext,
+                      icon: const Icon(Icons.chat_outlined),
+                      label: const Text('About you, for the AI'),
+                    ),
+                  OutlinedButton.icon(
+                    onPressed: () =>
+                        showTrees(context, Trees(widget.session, widget.me)),
+                    icon: const Icon(Icons.account_tree_outlined),
+                    label: const Text('Question trees'),
                   ),
                 ] else if (!widget.me.isDisconnected)
                   const Center(child: CircularProgressIndicator()),

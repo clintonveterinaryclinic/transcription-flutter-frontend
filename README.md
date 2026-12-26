@@ -35,8 +35,10 @@ This needs `protoc` on your `PATH`:
 | --- | --- | --- |
 | Login | Logged out | Logs in to a server with a username or a user code |
 | Rooms | Staff and up | Every room. Start, pause and stop recording in it, and read what is said. |
-| Transcriptions | Staff and up | Everything that was recorded, newest first |
-| Profile | Everyone | Your details, which update by themselves. Edit them, or log out. |
+| Transcriptions | Staff and up | Everything that was recorded, newest first. Open one to analyze it, or to ask the AI about it. |
+| Chats | Staff and up | Your chats with the AI about transcriptions, the last used first. Admins can also see the ones of everyone. |
+| Profile | Everyone | Your details, which update by themselves. Edit them, tell the AI about yourself, open the question trees, or log out. |
+| Question trees | Everyone | The question trees of everyone, your favorites and your own first. Doctors and up can add, copy, edit, and delete them. |
 | Admin, Users | Admins | Search for users in every state, add new ones, and open their page |
 | Admin, Rooms | Admins | Every room and its microphone. Add, edit, or delete them. |
 | Admin, Microphones | Admins | Every microphone server and its microphones. Add, edit, or delete servers, listen to a microphone, and change its settings. |
@@ -65,6 +67,37 @@ Start recording in the Rooms menu. The server does it, so it goes on when you cl
 
 If the microphone or the transcription service doesn't work, the room says why. What is said until that's solved is lost. Only text is saved, never the audio.
 
+### Chats
+When a recording is stopped, **Ask AI** in its transcription starts a chat about it, for example to write a medical note. It's not there if nothing was said. Your chats are in the Chats menu, and you can go on with one later.
+
+The AI gets the text of the transcription, and what you wrote in **About you, for the AI** in your profile. Both are copied when the chat starts, so changing it only counts for new chats. **What the AI knows** in the chat shows them. Staff and up can write something about themselves, like what they do or how they like their notes.
+
+**Answers can be wrong**, so check them with the transcription. They are plain text, to copy into the notes. The server gets the answer, so it goes on when you close the app. If it gives up, the chat says why, and you can try again.
+
+Everyone only sees their own chats. Admins can see the ones of everyone, but they can only read those.
+
+### Analyzing a transcription
+**Analyze**, next to **Ask AI**, answers the questions of a question tree from the transcription. Pick any tree that has questions, also of someone else. Your favorites are first, and you can search by name, description, or username.
+
+The answers show up as they come in, and questions that follow an answer are added when that answer is known. The server gets the answers, so it goes on when you close the app. If it gives up, the page says why, and you can try again.
+
+**Answers can be wrong**, so check them with the transcription. If the AI is less than 60% sure of an answer, it says **Unsure**. Click that to see how sure it is. Something that wasn't said is **Not mentioned**.
+
+**Copy answers** copies all of them as plain text, to paste into the notes. The unsure ones say so there too.
+
+**Earlier analyses** opens the ones that were made before. Everyone from staff can see all of them. Later changes to a tree don't change them.
+
+### Question trees
+The questions about an exam, for filling it in from a transcription. A question has a list of options, is yes or no, or is answered in free text. Every answer can have follow-up questions, which are only asked then. For example, one for dogs and another one for cats. Every question with a list of options also has **Not mentioned**, so don't add an option for that. For everything that isn't in the list, add an option like "Something else".
+
+Open them in the profile. You can search by name, description, or username. Everyone can see all of them, but only the owner can edit or delete one, also if you're an admin. For that you need to be a doctor or higher. To change one of someone else, **Copy to my library** makes your own copy. Later changes to one of them don't change the other.
+
+The star makes one of your own trees a favorite, so it's first in the list and when you analyze something. That's saved right away. For a favorite of someone else, copy it first.
+
+Click a question to change it, its type, or its options. Yes and no are normal options for the server, so a question with exactly those two shows as yes or no.
+
+Except for the star, nothing is sent until you save. If that doesn't work, the page says why and keeps what you typed. The server checks the limits, like how many questions there can be.
+
 ### Editing rooms
 In the Admin menu. Click a room to change its name or microphone. A microphone can only be in one room, so the ones that are already in another room aren't shown. If two microphones on the same server have the same name, the port they are plugged into is shown too. A microphone stays in its room when it's unplugged.
 
@@ -91,13 +124,17 @@ Audio is never saved. About 120 ms is kept in memory, so it doesn't stutter. If 
 | `lib/home/my_details.dart` | Your details, kept up to date by the server |
 | `lib/home/rooms` | The rooms, to record in them |
 | `lib/home/transcription` | The requests and buttons for recording, a transcription, and the list of them |
+| `lib/home/chat` | The requests for chats, a chat, and the list of them |
+| `lib/home/analysis` | The requests for analyses, the menu to pick a question tree, and the page with the answers |
+| `lib/home/trees` | The requests for question trees, the list of them, and the page to edit one |
 | `lib/home/users` | Searching for users, and showing one |
 | `lib/home/admin` | What only admins can do. `fragment.dart` has the tabs. |
 | `lib/home/live_list.dart` | A list that the server keeps up to date, like the rooms |
+| `lib/home/paged_list.dart` | A long list that gets more when you scroll down, like the transcriptions |
 | `lib/home/admin/rooms` | The rooms, and the popup to add or edit one |
 | `lib/home/admin/microphones` | The microphone servers and the popup to add or edit one, listening, and the settings of a microphone |
 | `lib/audio` | Playing live audio, and measuring how loud it is |
-| `lib/util` | Popups for requests, showing problems, connecting, and secure storage |
+| `lib/util` | Popups for requests, showing problems and dates, scrolling along, connecting, and secure storage |
 | `lib/generated` | Generated from the protos. Not committed, don't edit it. |
 
 ### Making a request

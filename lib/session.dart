@@ -207,7 +207,7 @@ class Session extends ChangeNotifier {
   }
 
   /// Changes the details of the logged in user. Leaves the ones that are null as
-  /// they are, and a blank [alias] removes it.
+  /// they are, and a blank [alias] or [llmContext] removes it.
   ///
   /// The new details are sent to [watchMyDetails]. Throws a [RequestException]
   /// if it doesn't work, then nothing was changed.
@@ -215,6 +215,7 @@ class Session extends ChangeNotifier {
     String? firstName,
     String? lastName,
     String? alias,
+    String? llmContext,
   }) async {
     const failure = 'Unable to save';
     final response = await request(
@@ -227,6 +228,7 @@ class Session extends ChangeNotifier {
               firstName: firstName,
               lastName: lastName,
               alias: alias,
+              llmContext: llmContext,
             ),
             options: options,
           ),
@@ -259,12 +261,12 @@ class Session extends ChangeNotifier {
 
   /// The details of the logged in user, and then again every time they change.
   /// Ends like [watch].
-  Stream<User> watchMyDetails() => watch(
+  Stream<WatchMyDetailsResponse> watchMyDetails() => watch(
     (channel) => UserServiceClient(
       channel,
       interceptors: interceptors,
     ).watchMyDetails(WatchMyDetailsRequest()),
-  ).map((response) => response.details);
+  );
 
   /// Makes a request that keeps getting responses, as the logged in user. Pass
   /// the [interceptors] to the client. It's sent once someone listens, and

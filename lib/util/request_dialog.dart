@@ -5,13 +5,27 @@ import '../generated/cvc/transcription/util/problem.pb.dart';
 import '../session.dart';
 import 'problems.dart';
 
-enum _InputKind { words, username, url, number, choice, password, readOnly }
+enum _InputKind {
+  words,
+  text,
+  username,
+  url,
+  number,
+  choice,
+  password,
+  readOnly,
+}
 
 /// An input of a [RequestDialog], for a field of its request
 class RequestInput {
   const RequestInput(this.field, this.label, {this.value = ''})
     : choices = const {},
       _kind = _InputKind.words;
+
+  /// Can have more than one line
+  const RequestInput.text(this.field, this.label, {this.value = ''})
+    : choices = const {},
+      _kind = _InputKind.text;
 
   /// Without a capital letter at the start
   const RequestInput.username(this.field, this.label)
@@ -218,13 +232,17 @@ class _RequestDialogState extends State<RequestDialog> {
         ),
       );
     }
+    final isText = input._kind == _InputKind.text;
     return TextFormField(
+      minLines: isText ? 5 : null,
+      maxLines: isText ? 12 : 1,
       controller: _controllers[input.field],
       enabled: !input._isReadOnly,
       validator: (_) => _fieldErrors[input.field],
       onChanged: (_) => onChanged(),
       decoration: InputDecoration(
         labelText: input.label,
+        alignLabelWithHint: isText,
         border: const OutlineInputBorder(),
         errorMaxLines: 3,
         suffixIcon: input._isPassword
@@ -238,14 +256,17 @@ class _RequestDialogState extends State<RequestDialog> {
             : null,
       ),
       obscureText: input._isPassword && !_showPassword,
-      autocorrect: input._kind == _InputKind.words,
-      enableSuggestions: input._kind == _InputKind.words,
-      textCapitalization: input._kind == _InputKind.words
-          ? TextCapitalization.words
-          : TextCapitalization.none,
+      autocorrect: isText || input._kind == _InputKind.words,
+      enableSuggestions: isText || input._kind == _InputKind.words,
+      textCapitalization: switch (input._kind) {
+        _InputKind.words => TextCapitalization.words,
+        _InputKind.text => TextCapitalization.sentences,
+        _ => TextCapitalization.none,
+      },
       keyboardType: switch (input._kind) {
         _InputKind.number => TextInputType.number,
         _InputKind.url => TextInputType.url,
+        _InputKind.text => TextInputType.multiline,
         _ => null,
       },
       inputFormatters: [
@@ -254,7 +275,11 @@ class _RequestDialogState extends State<RequestDialog> {
           LengthLimitingTextInputFormatter(9),
         ],
       ],
-      textInputAction: isLast ? TextInputAction.done : TextInputAction.next,
+      textInputAction: isText
+          ? TextInputAction.newline
+          : isLast
+          ? TextInputAction.done
+          : TextInputAction.next,
       onFieldSubmitted: isLast ? (_) => _save() : null,
     );
   }

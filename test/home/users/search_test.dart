@@ -8,6 +8,7 @@ import 'package:frontend/generated/cvc/transcription/user/v1/types.pb.dart'
 import 'package:frontend/generated/cvc/transcription/user/v1/types.pb.dart'
     as types
     show State;
+import 'package:frontend/generated/cvc/transcription/user/v1/user.pb.dart';
 import 'package:frontend/generated/cvc/transcription/util/problem.pb.dart';
 import 'package:frontend/home/admin/user_admin.dart';
 import 'package:frontend/home/my_details.dart';
@@ -22,9 +23,13 @@ class FakeSession extends Session {
   final Privileges privileges;
 
   @override
-  Stream<User> watchMyDetails() {
-    final details = StreamController<User>();
-    details.add(User(uuid: 'me', privileges: privileges));
+  Stream<WatchMyDetailsResponse> watchMyDetails() {
+    final details = StreamController<WatchMyDetailsResponse>();
+    details.add(
+      WatchMyDetailsResponse(
+        details: User(uuid: 'me', privileges: privileges),
+      ),
+    );
     return details.stream;
   }
 

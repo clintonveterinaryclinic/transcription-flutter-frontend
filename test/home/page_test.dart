@@ -4,14 +4,21 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:grpc/grpc.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'package:frontend/generated/cvc/transcription/analysis/v1/analysis.pb.dart';
+import 'package:frontend/generated/cvc/transcription/analysis/v1/types.pb.dart';
 import 'package:frontend/generated/cvc/transcription/microphone/v1/microphone.pb.dart';
 import 'package:frontend/generated/cvc/transcription/microphone/v1/types.pb.dart';
 import 'package:frontend/generated/cvc/transcription/room/v1/room.pb.dart';
 import 'package:frontend/generated/cvc/transcription/room/v1/types.pb.dart';
 import 'package:frontend/generated/cvc/transcription/transcription/v1/transcription.pb.dart';
 import 'package:frontend/generated/cvc/transcription/transcription/v1/types.pb.dart';
+import 'package:frontend/generated/cvc/transcription/tree/v1/tree.pb.dart';
+import 'package:frontend/generated/cvc/transcription/tree/v1/types.pb.dart';
 import 'package:frontend/generated/cvc/transcription/user/v1/types.pb.dart';
+import 'package:frontend/generated/cvc/transcription/user/v1/user.pb.dart';
 import 'package:frontend/generated/cvc/transcription/util/problem.pb.dart';
+import 'package:frontend/home/analysis/analysis_page.dart';
+import 'package:frontend/home/analysis/tree_menu.dart';
 import 'package:frontend/home/page.dart';
 import 'package:frontend/session.dart';
 
@@ -24,6 +31,7 @@ class FakeSession extends Session {
 
   /// First name, last name and alias of every update
   final updates = <(String?, String?, String?)>[];
+  final llmContexts = <String>[];
   RequestException? updateError;
 
   @override
@@ -32,7 +40,19 @@ class FakeSession extends Session {
   /// For the admin menu, its requests have their own tests
   @override
   Future<T> request<T>(Object call, {required String failure}) async =>
-      throw RequestException(failure);
+      switch (T) {
+        const (GetTreeResponse) => GetTreeResponse(tree: tree),
+        const (GetAnalysesResponse) => GetAnalysesResponse(
+          analyses: AnalysisList(),
+        ),
+        const (StartAnalysisResponse) => StartAnalysisResponse(
+          analysis: Analysis(uuid: 'n', treeName: 'Heart exam'),
+        ),
+        _ => throw RequestException(failure),
+      } as T;
+
+  final tree = Tree(uuid: 't', name: 'Heart exam', ownerUuid: 'me');
+  final trees = StreamController<WatchTreesResponse>();
 
   final microphoneServers = StreamController<WatchMicrophoneServersResponse>();
   final rooms = <StreamController<WatchRoomsResponse>>[];
@@ -41,13 +61,16 @@ class FakeSession extends Session {
   int get roomWatches => rooms.where((watch) => watch.hasListener).length;
   final audio = StreamController<StreamAudioResponse>();
   final transcription = StreamController<WatchTranscriptionResponse>();
+  final analysis = StreamController<WatchAnalysisResponse>();
 
   /// For the rooms and microphones in the admin menu
   @override
   Stream<T> watch<T>(Object call) => switch (T) {
     const (StreamAudioResponse) => audio.stream,
     const (WatchRoomsResponse) => _watchRooms(),
+    const (WatchTreesResponse) => trees.stream,
     const (WatchTranscriptionResponse) => transcription.stream,
+    const (WatchAnalysisResponse) => analysis.stream,
     _ => microphoneServers.stream,
   } as Stream<T>;
 
@@ -67,7 +90,9 @@ class FakeSession extends Session {
     String? firstName,
     String? lastName,
     String? alias,
+    String? llmContext,
   }) async {
+    if (llmContext != null) llmContexts.add(llmContext);
     updates.add((firstName, lastName, alias));
     if (updateError case final error?) throw error;
   }
@@ -76,9 +101,11 @@ class FakeSession extends Session {
   String? get host => 'localhost:8081';
 
   @override
-  Stream<User> watchMyDetails() {
+  Stream<WatchMyDetailsResponse> watchMyDetails() {
     watches.add(StreamController<User>());
-    return watches.last.stream;
+    return watches.last.stream.map(
+      (user) => WatchMyDetailsResponse(details: user, llmContext: 'A vet'),
+    );
   }
 
   @override
@@ -146,6 +173,23 @@ void main() {
     expect(find.text('Neo Anderson'), findsOneWidget);
     expect(find.text('Alias'), findsNothing);
     expect(find.text('Not set'), findsOneWidget);
+  });
+
+  testWidgets('staff can tell the AI about themselves', (tester) async {
+    const button = 'About you, for the AI';
+    await openProfile(tester);
+    session.watches.single.add(User(privileges: Privileges.GUEST));
+    await tester.pumpAndSettle();
+    expect(find.text(button), findsNothing);
+    session.watches.single.add(User(privileges: Privileges.STAFF));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text(button));
+    await tester.tap(find.text(button));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.text('A vet'), 'A vet\nfor cats ');
+    await tester.tap(find.text('Save'));
+    await tester.pumpAndSettle();
+    expect(session.llmContexts, ['A vet\nfor cats']);
   });
 
   testWidgets('tries again when the connection is lost', (tester) async {
@@ -238,6 +282,69 @@ void main() {
     expect(session.transcription.hasListener, isFalse);
   });
 
+  group('an analysis closes when', () {
+    for (final (name, leave) in [
+      (
+        'they are not staff anymore',
+        () => session.watches.single.add(User(privileges: Privileges.GUEST)),
+      ),
+      ('the session ends', () => session.endSession()),
+    ]) {
+      for (final isStarted in [false, true]) {
+        testWidgets('$name, ${isStarted ? 'started' : 'in the menu'}', (
+          tester,
+        ) async {
+          final stopped = Transcription(
+            uuid: 'a',
+            state: RecordingState.STOPPED,
+          );
+          await tester.pumpWidget(
+            MaterialApp(home: HomePage(session: session)),
+          );
+          session.watches.single.add(User(privileges: Privileges.STAFF));
+          await tester.pumpAndSettle();
+          session.rooms.single.add(
+            WatchRoomsResponse(rooms: [Room(transcription: stopped)]),
+          );
+          await tester.pumpAndSettle();
+          await tester.tap(find.text('View transcription'));
+          session.transcription.add(
+            WatchTranscriptionResponse(
+              transcription: stopped,
+              newChunks: [TranscriptionChunk(text: 'Hi')],
+            ),
+          );
+          await tester.pump();
+          await tester.pumpAndSettle();
+          await tester.tap(find.text('Analyze'));
+          session.trees.add(
+            WatchTreesResponse(
+              trees: [session.tree.deepCopy()..questionCount = 1],
+            ),
+          );
+          await tester.pump();
+          await tester.pumpAndSettle();
+          final open = isStarted
+              ? find.byType(AnalysisPage)
+              : find.byType(TreeMenu);
+          if (isStarted) {
+            await tester.tap(find.text('Heart exam'));
+            session.analysis.add(WatchAnalysisResponse(analysis: Analysis()));
+            await tester.pump();
+            await tester.pumpAndSettle();
+          }
+          expect(open, findsOneWidget);
+
+          leave();
+          await tester.pumpAndSettle();
+          expect(open, findsNothing);
+          expect(find.text('Hi'), findsNothing);
+          expect(session.analysis.hasListener, isFalse);
+        });
+      }
+    }
+  });
+
   testWidgets('admins only watch the microphones while their tab is open', (
     tester,
   ) async {
@@ -324,6 +431,63 @@ void main() {
         expect(find.text('Listening to Yeti'), findsNothing);
       });
     }
+  });
+
+  group('question trees', () {
+    void setPrivileges(Privileges privileges) =>
+        session.watches.single.add(User(uuid: 'me', privileges: privileges));
+
+    Future<void> open(WidgetTester tester, Privileges privileges) async {
+      await openProfile(tester);
+      setPrivileges(privileges);
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.text('Question trees'));
+      await tester.tap(find.text('Question trees'));
+      session.trees.add(WatchTreesResponse(trees: [session.tree]));
+      // It shows a loading indicator first
+      await tester.pump();
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Heart exam'));
+      await tester.pumpAndSettle();
+    }
+
+    final name = find.widgetWithText(TextField, 'Name');
+
+    testWidgets('everyone can see them', (tester) async {
+      await open(tester, Privileges.GUEST);
+      expect(find.text('Questions'), findsOneWidget);
+      expect(name, findsNothing);
+    });
+
+    testWidgets('stay open without losing what they typed when they are not '
+        'staff anymore', (tester) async {
+      await open(tester, Privileges.DOCTOR);
+      await tester.enterText(name, 'Eyes');
+      setPrivileges(Privileges.GUEST);
+      await tester.pumpAndSettle();
+      expect(find.text('Eyes'), findsOneWidget);
+      await tester.tap(find.text('Save'));
+      await tester.pumpAndSettle();
+      expect(find.text('Unable to save'), findsOneWidget);
+      expect(find.text('Eyes'), findsOneWidget);
+    });
+
+    testWidgets('close when the session ends, also with changes', (
+      tester,
+    ) async {
+      await open(tester, Privileges.DOCTOR);
+      await tester.enterText(name, 'Eyes');
+      await tester.pump();
+      await tester.tap(find.byType(BackButton));
+      await tester.pumpAndSettle();
+      expect(find.text('Leave without saving?'), findsOneWidget);
+      session.endSession();
+      await tester.pumpAndSettle();
+      expect(find.text('Leave without saving?'), findsNothing);
+      expect(find.text('Eyes'), findsNothing);
+      expect(session.trees.hasListener, isFalse);
+      expect(find.byType(HomePage), findsOneWidget);
+    });
   });
 
   group('edit profile', () {

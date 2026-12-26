@@ -153,7 +153,7 @@ void main() {
 
     final names = StreamController<String>();
     final subscription = session.watchMyDetails().listen(
-      (user) => names.add(user.firstName),
+      (response) => names.add(response.details.firstName),
     );
     for (final name in ['Thomas', 'Neo']) {
       users.details.add(WatchMyDetailsResponse(details: User(firstName: name)));

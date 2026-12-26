@@ -1,45 +1,47 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../generated/cvc/transcription/transcription/v1/types.pb.dart';
+import '../../util/end_follower.dart';
+import '../../util/format_date.dart';
+import '../analysis/analyses.dart';
+import '../chat/chats.dart';
 import 'live_transcription.dart';
 import 'recorder.dart';
 import 'recording_controls.dart';
 import 'recording_status.dart';
+import 'transcription_actions.dart';
 
 /// Opens the text of a transcription, until they go back
 Future<void> showTranscription(
   BuildContext context,
   Recorder recorder,
+  Chats chats,
+  Analyses analyses,
   Transcription transcription,
 ) => Navigator.of(context).push(
   MaterialPageRoute<void>(
-    builder: (context) =>
-        TranscriptionPage(recorder: recorder, transcription: transcription),
+    builder: (context) => TranscriptionPage(
+      recorder: recorder,
+      chats: chats,
+      analyses: analyses,
+      transcription: transcription,
+    ),
   ),
 );
-
-/// Like `Dec 25, 2026, 3:30 PM`
-String formatStarted(BuildContext context, Transcription transcription) {
-  final started = DateTime.fromMillisecondsSinceEpoch(
-    transcription.started.toInt() * 1000,
-  );
-  final localizations = MaterialLocalizations.of(context);
-  final time = localizations.formatTimeOfDay(
-    TimeOfDay.fromDateTime(started),
-    alwaysUse24HourFormat: MediaQuery.alwaysUse24HourFormatOf(context),
-  );
-  return '${localizations.formatShortDate(started)}, $time';
-}
 
 /// The text of a transcription, live if it's still being recorded
 class TranscriptionPage extends StatefulWidget {
   const TranscriptionPage({
     super.key,
     required this.recorder,
+    required this.chats,
+    required this.analyses,
     required this.transcription,
   });
 
   final Recorder recorder;
+  final Chats chats;
+  final Analyses analyses;
   final Transcription transcription;
 
   @override
@@ -48,7 +50,7 @@ class TranscriptionPage extends StatefulWidget {
 
 class _TranscriptionPageState extends State<TranscriptionPage> {
   late final _live = LiveTranscription(widget.recorder, widget.transcription);
-  final _scroll = ScrollController();
+  final _scroll = EndFollower();
 
   @override
   void initState() {
@@ -65,22 +67,9 @@ class _TranscriptionPageState extends State<TranscriptionPage> {
 
   /// Keeps showing what is new, unless they scrolled up to read something. One that
   /// is stopped starts at the beginning.
-  void _followEnd() {
-    final isAtEnd = _scroll.hasClients
-        ? _scroll.position.extentAfter < 80
-        // There was no text yet
-        : _live.transcription.state != RecordingState.STOPPED;
-    if (isAtEnd) _scrollToEnd();
-  }
-
-  void _scrollToEnd() => WidgetsBinding.instance.addPostFrameCallback((_) {
-    if (!mounted || !_scroll.hasClients) return;
-    final position = _scroll.position;
-    if (position.extentAfter == 0) return;
-    position.jumpTo(position.maxScrollExtent);
-    // The end is a guess until it was built, so check again
-    _scrollToEnd();
-  });
+  void _followEnd() => _scroll.follow(
+    isFirst: _live.transcription.state != RecordingState.STOPPED,
+  );
 
   Widget _chunk(TranscriptionChunk chunk, {bool isDraft = false}) {
     final theme = Theme.of(context);
@@ -159,6 +148,8 @@ class _TranscriptionPageState extends State<TranscriptionPage> {
           color: Theme.of(context).colorScheme.onSurfaceVariant,
         );
         final length = formatTime(lengthOf(transcription, DateTime.now()));
+        // The first ones didn't have it
+        final username = transcription.startedByUsername;
         return Scaffold(
           appBar: AppBar(title: Text(transcription.roomName)),
           body: Column(
@@ -171,9 +162,10 @@ class _TranscriptionPageState extends State<TranscriptionPage> {
                   spacing: 8,
                   children: [
                     Text(
-                      '${formatStarted(context, transcription)} · '
+                      '${formatDate(context, transcription.started)} · '
                       '${isStopped ? '$length · ' : ''}'
-                      'Started by ${transcription.startedBy}',
+                      'Started by ${transcription.startedBy}'
+                      '${username.isEmpty ? '' : ' (@$username)'}',
                       style: muted,
                     ),
                     if (!isStopped) ...[
@@ -183,6 +175,12 @@ class _TranscriptionPageState extends State<TranscriptionPage> {
                         transcription: transcription,
                       ),
                     ],
+                    if (isStopped && (_live.chunks?.isNotEmpty ?? false))
+                      TranscriptionActions(
+                        chats: widget.chats,
+                        analyses: widget.analyses,
+                        transcription: transcription,
+                      ),
                     if (_live.isDisconnected)
                       const Text('Unable to reach the server. Trying again…'),
                   ],

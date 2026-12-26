@@ -9,6 +9,8 @@ import 'package:frontend/home/admin/rooms/room_admin.dart';
 import 'package:frontend/home/rooms/fragment.dart';
 import 'package:frontend/session.dart';
 
+import '../analysis/fake_analyses.dart';
+import '../chat/fake_chats.dart';
 import '../transcription/fake_recorder.dart';
 
 class FakeRoomAdmin extends RoomAdmin {
@@ -43,7 +45,12 @@ void main() {
       await tester.pumpWidget(
         MaterialApp(
           home: Scaffold(
-            body: RoomsFragment(admin: admin, recorder: recorder),
+            body: RoomsFragment(
+              admin: admin,
+              recorder: recorder,
+              chats: FakeChats(),
+              analyses: FakeAnalyses(),
+            ),
           ),
         ),
       );

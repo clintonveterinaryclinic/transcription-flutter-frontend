@@ -3,18 +3,29 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:grpc/grpc.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'package:frontend/generated/cvc/transcription/analysis/v1/types.pb.dart';
 import 'package:frontend/generated/cvc/transcription/transcription/v1/transcription.pb.dart';
 import 'package:frontend/generated/cvc/transcription/transcription/v1/types.pb.dart';
+import 'package:frontend/home/analysis/analysis_page.dart';
 import 'package:frontend/home/transcription/fragment.dart';
 import 'package:frontend/home/transcription/recording_status.dart';
 import 'package:frontend/home/transcription/transcription_page.dart';
 import 'package:frontend/session.dart';
 
+import '../analysis/fake_analyses.dart';
+import '../chat/fake_chats.dart';
+import '../trees/fake_trees.dart';
 import 'fake_recorder.dart';
 
 void main() {
   late FakeRecorder recorder;
-  setUp(() => recorder = FakeRecorder());
+  late FakeChats chats;
+  late FakeAnalyses analyses;
+  setUp(() {
+    recorder = FakeRecorder();
+    chats = FakeChats();
+    analyses = FakeAnalyses();
+  });
 
   TranscriptionChunk chunk(int seconds, String text) =>
       TranscriptionChunk(timeDiffMs: Int64(seconds * 1000), text: text);
@@ -39,6 +50,8 @@ void main() {
     MaterialApp(
       home: TranscriptionPage(
         recorder: recorder,
+        chats: chats,
+        analyses: analyses,
         transcription: makeTranscription(RecordingState.RECORDING),
       ),
     ),
@@ -65,12 +78,92 @@ void main() {
     expect(top(tester, 'one'), lessThan(top(tester, 'two')));
     expect(top(tester, 'two'), lessThan(top(tester, 'three')));
 
+    expect(find.text('Ask AI'), findsNothing);
+    expect(find.text('Analyze'), findsNothing);
     await tester.tap(find.text('Stop'));
     await send(tester, [], state: RecordingState.STOPPED);
     expect(recorder.requests.last, ('stop', 'a'));
     expect(find.text('Stop'), findsNothing);
-    expect(find.textContaining('Started by Thomas Anderson'), findsOneWidget);
+    expect(
+      find.textContaining('Started by Thomas Anderson (@neo)'),
+      findsOneWidget,
+    );
     expect(find.text('three'), findsOneWidget);
+
+    await tester.tap(find.text('Ask AI'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), 'Hi');
+    await tester.tap(find.byIcon(Icons.send));
+    expect(chats.requests.first, ('start a', 'Hi'));
+  });
+
+  testWidgets('analyzes with a question tree, and opens the earlier ones', (
+    tester,
+  ) async {
+    await open(tester);
+    await send(tester, [], state: RecordingState.STOPPED);
+    expect(find.text('Analyze'), findsNothing, reason: 'nothing was said');
+    await send(tester, [chunk(0, 'one')], state: RecordingState.STOPPED);
+    expect(analyses.requests, [('list', 'a')]);
+    expect(find.text('Earlier analyses'), findsNothing);
+    final analyze = find.widgetWithIcon(FilledButton, Icons.auto_awesome);
+    expect(
+      tester.getTopRight(analyze).dx,
+      lessThan(tester.getTopLeft(find.text('Ask AI')).dx),
+    );
+
+    await tester.tap(analyze);
+    await tester.pump();
+    analyses.trees.watches.last.add([makeTree(count: 1)]);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Heart exam'));
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+    expect(analyses.requests.skip(1), [('start a', 't'), ('watch', 'n')]);
+    expect(find.byType(AnalysisPage), findsOneWidget);
+    expect(find.textContaining('Exam 1 · Started by @neo'), findsOneWidget);
+
+    analyses.earlier = [makeAnalysis(uuid: 'n', state: AnalysisState.FAILED)];
+    analyses.watches.last.add(analyses.earlier.single);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byType(BackButton));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Earlier analyses'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Didn\'t work'), findsOneWidget);
+    await tester.tap(find.text('Heart exam'));
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.byType(AnalysisPage), findsOneWidget);
+    expect(analyses.requests.last, ('watch', 'n'));
+  });
+
+  testWidgets('says why the earlier analyses are missing', (tester) async {
+    analyses.error = const RequestException('Unable to reach it');
+    await open(tester);
+    await send(tester, [chunk(0, 'one')], state: RecordingState.STOPPED);
+    expect(find.text('Unable to reach it'), findsOneWidget);
+    analyses
+      ..error = null
+      ..earlier = [makeAnalysis()];
+    await tester.tap(find.text('Try again'));
+    await tester.pumpAndSettle();
+    expect(find.text('Unable to reach it'), findsNothing);
+    expect(find.text('Earlier analyses'), findsOneWidget);
+  });
+
+  testWidgets('the buttons wrap on a narrow phone', (tester) async {
+    tester.view
+      ..physicalSize = const Size(320, 600)
+      ..devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    analyses.earlier = [makeAnalysis()];
+    await open(tester);
+    await send(tester, [chunk(0, 'one')], state: RecordingState.STOPPED);
+    expect(
+      top(tester, 'Earlier analyses'),
+      greaterThan(top(tester, 'Analyze')),
+    );
   });
 
   testWidgets('doesn\'t repeat the text after connecting again', (
@@ -139,7 +232,12 @@ void main() {
       await tester.pumpWidget(
         MaterialApp(
           home: Scaffold(
-            body: TranscriptionsFragment(recorder: recorder, isOpen: isOpen),
+            body: TranscriptionsFragment(
+              recorder: recorder,
+              chats: chats,
+              analyses: analyses,
+              isOpen: isOpen,
+            ),
           ),
         ),
       );

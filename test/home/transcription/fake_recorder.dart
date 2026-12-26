@@ -64,6 +64,7 @@ Transcription makeTranscription(
   roomName: room,
   state: state,
   startedBy: 'Thomas Anderson',
+  startedByUsername: 'neo',
   started: Int64(1766700000),
   lengthMs: Int64(65000),
   resumedMs: state == RecordingState.RECORDING

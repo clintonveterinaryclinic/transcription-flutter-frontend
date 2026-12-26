@@ -3,6 +3,8 @@ import 'package:material_ui/material_ui.dart';
 import '../../generated/cvc/transcription/room/v1/types.pb.dart';
 import '../../generated/cvc/transcription/transcription/v1/types.pb.dart';
 import '../admin/rooms/room_admin.dart';
+import '../analysis/analyses.dart';
+import '../chat/chats.dart';
 import '../live_list.dart';
 import '../transcription/recorder.dart';
 import '../transcription/recording_controls.dart';
@@ -12,12 +14,20 @@ import '../transcription/transcription_page.dart';
 /// Every room, to record what is said in it. Admins change the rooms themselves in the
 /// admin menu.
 class RoomsFragment extends StatefulWidget {
-  const RoomsFragment({super.key, required this.admin, required this.recorder});
+  const RoomsFragment({
+    super.key,
+    required this.admin,
+    required this.recorder,
+    required this.chats,
+    required this.analyses,
+  });
 
   /// Only to watch the rooms, everyone from staff can do that
   final RoomAdmin admin;
 
   final Recorder recorder;
+  final Chats chats;
+  final Analyses analyses;
 
   @override
   State<RoomsFragment> createState() => _RoomsFragmentState();
@@ -66,7 +76,13 @@ class _RoomsFragmentState extends State<RoomsFragment> {
                 TextButton.icon(
                   onPressed: last == null
                       ? null
-                      : () => showTranscription(context, widget.recorder, last),
+                      : () => showTranscription(
+                          context,
+                          widget.recorder,
+                          widget.chats,
+                          widget.analyses,
+                          last,
+                        ),
                   icon: const Icon(Icons.edit_note),
                   label: const Text('View transcription'),
                 ),
