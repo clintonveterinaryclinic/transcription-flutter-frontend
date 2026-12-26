@@ -25,10 +25,14 @@ class RequestInput {
       choices = const {},
       _kind = _InputKind.number;
 
-  /// Picks one of the keys of [choices]. Starts without one.
-  const RequestInput.choice(this.field, this.label, {required this.choices})
-    : value = '',
-      _kind = _InputKind.choice;
+  /// Picks one of the keys of [choices]. Starts without one if [value] isn't one of
+  /// them.
+  const RequestInput.choice(
+    this.field,
+    this.label, {
+    this.value = '',
+    required this.choices,
+  }) : _kind = _InputKind.choice;
 
   /// Hidden, sent exactly as it was typed, and always sent
   const RequestInput.password(this.field, this.label)
@@ -65,6 +69,7 @@ class RequestDialog extends StatefulWidget {
     required this.inputs,
     this.action = 'Save',
     this.confirm,
+    this.sendUnedited = false,
     required this.submit,
   });
 
@@ -78,8 +83,13 @@ class RequestDialog extends StatefulWidget {
   /// Called before [submit]. If it's false, nothing is sent and this stays open.
   final Future<bool> Function(Map<Field, String> edited)? confirm;
 
+  /// If [submit] is also called when nothing was edited. For adding something, so
+  /// the server can say what is missing.
+  final bool sendUnedited;
+
   /// Sends the request with the inputs that were edited, trimmed. Not called if
-  /// there are none. Throws a [RequestException] if it doesn't work.
+  /// there are none, except with [sendUnedited]. Throws a [RequestException] if it
+  /// doesn't work.
   final Future<void> Function(Map<Field, String> edited) submit;
 
   /// Completes with true if the request was sent, or null if it was canceled
@@ -139,7 +149,7 @@ class _RequestDialogState extends State<RequestDialog> {
         edited[input.field] = text.trim();
       }
     }
-    if (edited.isEmpty) return _close();
+    if (edited.isEmpty && !widget.sendUnedited) return _close();
     if (widget.confirm case final confirm?) {
       if (!await confirm(edited) || !mounted) return;
     }
@@ -180,9 +190,17 @@ class _RequestDialogState extends State<RequestDialog> {
 
     if (input._kind == _InputKind.choice) {
       return DropdownButtonFormField<String>(
+        initialValue: input.choices.containsKey(input.value)
+            ? input.value
+            : null,
+        // So a long one doesn't make it wider than the popup
+        isExpanded: true,
         items: [
           for (final MapEntry(:key, :value) in input.choices.entries)
-            DropdownMenuItem(value: key, child: Text(value)),
+            DropdownMenuItem(
+              value: key,
+              child: Text(value, overflow: TextOverflow.ellipsis),
+            ),
         ],
         validator: (_) => _fieldErrors[input.field],
         onChanged: (value) {
@@ -192,6 +210,7 @@ class _RequestDialogState extends State<RequestDialog> {
         decoration: InputDecoration(
           labelText: input.label,
           border: const OutlineInputBorder(),
+          errorMaxLines: 3,
         ),
       );
     }

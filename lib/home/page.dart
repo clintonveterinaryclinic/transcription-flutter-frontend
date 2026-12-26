@@ -4,6 +4,7 @@ import '../audio/audio_player.dart';
 import '../session.dart';
 import 'admin/fragment.dart';
 import 'admin/microphones/microphone_admin.dart';
+import 'admin/rooms/room_admin.dart';
 import 'admin/user_admin.dart';
 import 'my_details.dart';
 import 'profile/fragment.dart';
@@ -40,6 +41,7 @@ class HomePage extends StatefulWidget {
 class _HomePageState extends State<HomePage> {
   late final _me = MyDetails(widget.session);
   late final _userAdmin = UserAdmin(widget.session);
+  late final _roomAdmin = RoomAdmin(widget.session);
   late final _microphoneAdmin = MicrophoneAdmin(widget.session);
 
   _Menu _selected = _Menu.transcription;
@@ -88,6 +90,7 @@ class _HomePageState extends State<HomePage> {
               session: widget.session,
               me: _me,
               userAdmin: _userAdmin,
+              roomAdmin: _roomAdmin,
               microphoneAdmin: _microphoneAdmin,
               makePlayer: widget.makePlayer,
             )

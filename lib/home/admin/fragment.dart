@@ -6,6 +6,8 @@ import '../my_details.dart';
 import '../users/search.dart';
 import 'microphones/microphone_admin.dart';
 import 'microphones/section.dart';
+import 'rooms/room_admin.dart';
+import 'rooms/section.dart';
 import 'user_admin.dart';
 
 /// Tabs for everything that admins can manage
@@ -15,6 +17,7 @@ class AdminFragment extends StatefulWidget {
     required this.session,
     required this.me,
     required this.userAdmin,
+    required this.roomAdmin,
     required this.microphoneAdmin,
     required this.makePlayer,
   });
@@ -22,6 +25,7 @@ class AdminFragment extends StatefulWidget {
   final Session session;
   final MyDetails me;
   final UserAdmin userAdmin;
+  final RoomAdmin roomAdmin;
   final MicrophoneAdmin microphoneAdmin;
   final AudioPlayer Function() makePlayer;
 
@@ -31,7 +35,7 @@ class AdminFragment extends StatefulWidget {
 
 class _AdminFragmentState extends State<AdminFragment>
     with SingleTickerProviderStateMixin {
-  late final _tabs = TabController(length: 2, vsync: this)
+  late final _tabs = TabController(length: 3, vsync: this)
     ..addListener(() => setState(() {}));
 
   @override
@@ -48,6 +52,7 @@ class _AdminFragmentState extends State<AdminFragment>
           controller: _tabs,
           tabs: const [
             Tab(text: 'Users'),
+            Tab(text: 'Rooms'),
             Tab(text: 'Microphones'),
           ],
         ),
@@ -59,6 +64,10 @@ class _AdminFragmentState extends State<AdminFragment>
               session: widget.session,
               me: widget.me,
               userAdmin: widget.userAdmin,
+            ),
+            1 => RoomsSection(
+              admin: widget.roomAdmin,
+              microphoneAdmin: widget.microphoneAdmin,
             ),
             _ => MicrophonesSection(
               admin: widget.microphoneAdmin,

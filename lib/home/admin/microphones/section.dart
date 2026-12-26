@@ -4,10 +4,10 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../audio/audio_player.dart';
 import '../../../generated/cvc/transcription/microphone/v1/types.pb.dart';
+import '../live_list.dart';
 import 'listening_bar.dart';
 import 'microphone_admin.dart';
 import 'microphone_listener.dart';
-import 'microphone_servers.dart';
 import 'microphone_tile.dart';
 
 /// Every microphone server with its microphones. Admins can listen to one of
@@ -27,7 +27,7 @@ class MicrophonesSection extends StatefulWidget {
 }
 
 class _MicrophonesSectionState extends State<MicrophonesSection> {
-  late final _servers = MicrophoneServers(widget.admin);
+  late final _servers = LiveList(widget.admin.watchServers);
   late final _listener = MicrophoneListener(widget.admin, widget.makePlayer());
   late final AppLifecycleListener _lifecycle;
 

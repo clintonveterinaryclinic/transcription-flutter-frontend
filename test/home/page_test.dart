@@ -6,6 +6,8 @@ import 'package:material_ui/material_ui.dart';
 
 import 'package:frontend/generated/cvc/transcription/microphone/v1/microphone.pb.dart';
 import 'package:frontend/generated/cvc/transcription/microphone/v1/types.pb.dart';
+import 'package:frontend/generated/cvc/transcription/room/v1/room.pb.dart';
+import 'package:frontend/generated/cvc/transcription/room/v1/types.pb.dart';
 import 'package:frontend/generated/cvc/transcription/user/v1/types.pb.dart';
 import 'package:frontend/generated/cvc/transcription/util/problem.pb.dart';
 import 'package:frontend/home/page.dart';
@@ -31,13 +33,16 @@ class FakeSession extends Session {
       throw RequestException(failure);
 
   final microphoneServers = StreamController<WatchMicrophoneServersResponse>();
+  final rooms = StreamController<WatchRoomsResponse>();
   final audio = StreamController<StreamAudioResponse>();
 
-  /// For the microphones in the admin menu
+  /// For the rooms and microphones in the admin menu
   @override
-  Stream<T> watch<T>(Object call) =>
-      (T == StreamAudioResponse ? audio.stream : microphoneServers.stream)
-          as Stream<T>;
+  Stream<T> watch<T>(Object call) => switch (T) {
+    const (StreamAudioResponse) => audio.stream,
+    const (WatchRoomsResponse) => rooms.stream,
+    _ => microphoneServers.stream,
+  } as Stream<T>;
 
   void endSession() {
     isLoggedIn = false;
@@ -180,6 +185,25 @@ void main() {
     await tester.pumpAndSettle();
     expect(menu('Admin'), findsNothing);
     expect(find.widgetWithText(AppBar, 'Transcription'), findsOneWidget);
+  });
+
+  testWidgets('rooms are only watched while their tab is open', (tester) async {
+    session.rooms.add(WatchRoomsResponse(rooms: [Room(name: 'Exam 1')]));
+    session.microphoneServers.add(WatchMicrophoneServersResponse());
+    await tester.pumpWidget(MaterialApp(home: HomePage(session: session)));
+    session.watches.single.add(User(privileges: Privileges.ADMIN));
+    await tester.pumpAndSettle();
+    await tester.tap(menu('Admin'));
+    await tester.pumpAndSettle();
+    expect(session.rooms.hasListener, isFalse);
+    await tester.tap(find.text('Rooms'));
+    await tester.pumpAndSettle();
+    expect(find.text('Exam 1'), findsOneWidget);
+
+    await tester.tap(find.text('Users'));
+    await tester.pumpAndSettle();
+    expect(session.rooms.hasListener, isFalse);
+    expect(session.microphoneServers.hasListener, isFalse);
   });
 
   group('listening to a microphone stops when', () {
