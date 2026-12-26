@@ -25,6 +25,9 @@ class MyDetails extends ChangeNotifier {
   bool get isDisconnected => _isDisconnected;
   bool _isDisconnected = false;
 
+  /// Or higher
+  bool get isStaff => (_user?.privileges.value ?? 0) >= Privileges.STAFF.value;
+
   bool get isAdmin => _user?.privileges == Privileges.ADMIN;
 
   @override

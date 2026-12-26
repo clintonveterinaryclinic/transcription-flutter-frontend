@@ -6,7 +6,7 @@ import '../../../audio/audio_player.dart';
 import '../../../generated/cvc/transcription/microphone/v1/types.pb.dart';
 import '../../../session.dart';
 import '../confirm.dart';
-import '../live_list.dart';
+import '../../live_list.dart';
 import 'listening_bar.dart';
 import 'microphone_admin.dart';
 import 'microphone_listener.dart';

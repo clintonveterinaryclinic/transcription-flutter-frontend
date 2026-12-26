@@ -8,6 +8,8 @@ import 'package:frontend/generated/cvc/transcription/microphone/v1/microphone.pb
 import 'package:frontend/generated/cvc/transcription/microphone/v1/types.pb.dart';
 import 'package:frontend/generated/cvc/transcription/room/v1/room.pb.dart';
 import 'package:frontend/generated/cvc/transcription/room/v1/types.pb.dart';
+import 'package:frontend/generated/cvc/transcription/transcription/v1/transcription.pb.dart';
+import 'package:frontend/generated/cvc/transcription/transcription/v1/types.pb.dart';
 import 'package:frontend/generated/cvc/transcription/user/v1/types.pb.dart';
 import 'package:frontend/generated/cvc/transcription/util/problem.pb.dart';
 import 'package:frontend/home/page.dart';
@@ -33,16 +35,27 @@ class FakeSession extends Session {
       throw RequestException(failure);
 
   final microphoneServers = StreamController<WatchMicrophoneServersResponse>();
-  final rooms = StreamController<WatchRoomsResponse>();
+  final rooms = <StreamController<WatchRoomsResponse>>[];
+
+  /// How many are watching the rooms right now
+  int get roomWatches => rooms.where((watch) => watch.hasListener).length;
   final audio = StreamController<StreamAudioResponse>();
+  final transcription = StreamController<WatchTranscriptionResponse>();
 
   /// For the rooms and microphones in the admin menu
   @override
   Stream<T> watch<T>(Object call) => switch (T) {
     const (StreamAudioResponse) => audio.stream,
-    const (WatchRoomsResponse) => rooms.stream,
+    const (WatchRoomsResponse) => _watchRooms(),
+    const (WatchTranscriptionResponse) => transcription.stream,
     _ => microphoneServers.stream,
   } as Stream<T>;
+
+  /// There are none, until the test sends them
+  Stream<WatchRoomsResponse> _watchRooms() {
+    rooms.add(StreamController()..add(WatchRoomsResponse()));
+    return rooms.last.stream;
+  }
 
   void endSession() {
     isLoggedIn = false;
@@ -91,12 +104,10 @@ void main() {
     await tester.pump(const Duration(seconds: 1));
   }
 
-  testWidgets('starts on transcription, without a log out button', (
-    tester,
-  ) async {
+  testWidgets('starts on the rooms, without a log out button', (tester) async {
     await tester.pumpWidget(MaterialApp(home: HomePage(session: session)));
-    expect(menu('Transcription'), findsOneWidget);
-    expect(find.widgetWithText(AppBar, 'Transcription'), findsOneWidget);
+    expect(menu('Transcriptions'), findsOneWidget);
+    expect(find.widgetWithText(AppBar, 'Rooms'), findsOneWidget);
     expect(logoutButton, findsNothing);
     expect(find.byIcon(Icons.logout), findsNothing);
   });
@@ -184,25 +195,69 @@ void main() {
     session.watches.single.add(User(privileges: Privileges.DOCTOR));
     await tester.pumpAndSettle();
     expect(menu('Admin'), findsNothing);
-    expect(find.widgetWithText(AppBar, 'Transcription'), findsOneWidget);
+    expect(find.widgetWithText(AppBar, 'Rooms'), findsOneWidget);
   });
 
-  testWidgets('rooms are only watched while their tab is open', (tester) async {
-    session.rooms.add(WatchRoomsResponse(rooms: [Room(name: 'Exam 1')]));
+  testWidgets('only staff and higher can see rooms and transcriptions', (
+    tester,
+  ) async {
+    const refused = 'Only staff, doctors, and admins can see this';
+    await tester.pumpWidget(MaterialApp(home: HomePage(session: session)));
+    session.watches.single.add(User(privileges: Privileges.GUEST));
+    await tester.pumpAndSettle();
+    expect(find.text(refused), findsOneWidget);
+    expect(session.roomWatches, 0);
+
+    session.watches.single.add(User(privileges: Privileges.STAFF));
+    await tester.pumpAndSettle();
+    session.rooms.single.add(
+      WatchRoomsResponse(
+        rooms: [
+          Room(
+            name: 'Exam 1',
+            transcription: Transcription(uuid: 'a'),
+          ),
+        ],
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('View transcription'));
+    await tester.pump(const Duration(seconds: 1));
+    session.transcription.add(
+      WatchTranscriptionResponse(newChunks: [TranscriptionChunk(text: 'Hi')]),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Hi'), findsOneWidget);
+
+    // Not staff anymore
+    session.watches.single.add(User(privileges: Privileges.GUEST));
+    await tester.pumpAndSettle();
+    expect(find.text('Hi'), findsNothing);
+    expect(find.text(refused), findsOneWidget);
+    expect(session.roomWatches, 0);
+    expect(session.transcription.hasListener, isFalse);
+  });
+
+  testWidgets('admins only watch the microphones while their tab is open', (
+    tester,
+  ) async {
     session.microphoneServers.add(WatchMicrophoneServersResponse());
     await tester.pumpWidget(MaterialApp(home: HomePage(session: session)));
     session.watches.single.add(User(privileges: Privileges.ADMIN));
     await tester.pumpAndSettle();
     await tester.tap(menu('Admin'));
     await tester.pumpAndSettle();
-    expect(session.rooms.hasListener, isFalse);
-    await tester.tap(find.text('Rooms'));
+    // The one of the menu
+    expect(session.roomWatches, 1);
+    await tester.tap(find.widgetWithText(Tab, 'Rooms'));
+    await tester.pump();
+    session.rooms.last.add(WatchRoomsResponse(rooms: [Room(name: 'Exam 1')]));
     await tester.pumpAndSettle();
     expect(find.text('Exam 1'), findsOneWidget);
 
     await tester.tap(find.text('Users'));
     await tester.pumpAndSettle();
-    expect(session.rooms.hasListener, isFalse);
+    expect(session.roomWatches, 1);
     expect(session.microphoneServers.hasListener, isFalse);
   });
 

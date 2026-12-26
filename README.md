@@ -34,7 +34,8 @@ This needs `protoc` on your `PATH`:
 | Page | Who sees it | What it does |
 | --- | --- | --- |
 | Login | Logged out | Logs in to a server with a username or a user code |
-| Transcription | Everyone | Empty for now |
+| Rooms | Staff and up | Every room. Start, pause and stop recording in it, and read what is said. |
+| Transcriptions | Staff and up | Everything that was recorded, newest first |
 | Profile | Everyone | Your details, which update by themselves. Edit them, or log out. |
 | Admin, Users | Admins | Search for users in every state, add new ones, and open their page |
 | Admin, Rooms | Admins | Every room and its microphone. Add, edit, or delete them. |
@@ -57,8 +58,15 @@ Without `https://`, passwords and session tokens aren't encrypted. Only do that 
 ### Sessions
 The server and session token are saved, so you stay logged in after closing the app. If the server ends the session, for example because an admin disabled you, the app goes back to the login page right away. If the connection is lost, it tries again every 5 seconds.
 
-### Rooms
-Click a room to change its name or microphone. A microphone can only be in one room, so the ones that are already in another room aren't shown. If two microphones on the same server have the same name, the port they are plugged into is shown too. A microphone stays in its room when it's unplugged.
+### Recording
+Start recording in the Rooms menu. The server does it, so it goes on when you close the app, and everyone sees it. Anyone can pause or stop what someone else started.
+
+**View transcription** shows the last one of that room, live if it's still recording. What is being said right now is gray and can still change. It keeps scrolling along, unless you scroll up. Older ones, also of rooms that were deleted, are in the Transcriptions menu.
+
+If the microphone or the transcription service doesn't work, the room says why. What is said until that's solved is lost. Only text is saved, never the audio.
+
+### Editing rooms
+In the Admin menu. Click a room to change its name or microphone. A microphone can only be in one room, so the ones that are already in another room aren't shown. If two microphones on the same server have the same name, the port they are plugged into is shown too. A microphone stays in its room when it's unplugged.
 
 Deleting a room can't be undone.
 
@@ -81,9 +89,11 @@ Audio is never saved. About 120 ms is kept in memory, so it doesn't stutter. If 
 | `lib/login_page.dart` | The login page |
 | `lib/home/page.dart` | The bottom menu. Each menu has its own directory next to it. |
 | `lib/home/my_details.dart` | Your details, kept up to date by the server |
+| `lib/home/rooms` | The rooms, to record in them |
+| `lib/home/transcription` | The requests and buttons for recording, a transcription, and the list of them |
 | `lib/home/users` | Searching for users, and showing one |
 | `lib/home/admin` | What only admins can do. `fragment.dart` has the tabs. |
-| `lib/home/admin/live_list.dart` | A list that the server keeps up to date, like the rooms |
+| `lib/home/live_list.dart` | A list that the server keeps up to date, like the rooms |
 | `lib/home/admin/rooms` | The rooms, and the popup to add or edit one |
 | `lib/home/admin/microphones` | The microphone servers and the popup to add or edit one, listening, and the settings of a microphone |
 | `lib/audio` | Playing live audio, and measuring how loud it is |

@@ -4,7 +4,7 @@ import '../../../generated/cvc/transcription/microphone/v1/types.pb.dart';
 import '../../../generated/cvc/transcription/room/v1/types.pb.dart';
 import '../../../session.dart';
 import '../confirm.dart';
-import '../live_list.dart';
+import '../../live_list.dart';
 import '../microphones/microphone_admin.dart';
 import 'room_admin.dart';
 import 'room_dialog.dart';

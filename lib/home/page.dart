@@ -8,10 +8,13 @@ import 'admin/rooms/room_admin.dart';
 import 'admin/user_admin.dart';
 import 'my_details.dart';
 import 'profile/fragment.dart';
+import 'rooms/fragment.dart';
 import 'transcription/fragment.dart';
+import 'transcription/recorder.dart';
 
 enum _Menu {
-  transcription('Transcription', Icons.edit_note),
+  rooms('Rooms', Icons.meeting_room),
+  transcriptions('Transcriptions', Icons.edit_note),
   profile('Profile', Icons.person),
   admin('Admin', Icons.admin_panel_settings);
 
@@ -42,9 +45,13 @@ class _HomePageState extends State<HomePage> {
   late final _me = MyDetails(widget.session);
   late final _userAdmin = UserAdmin(widget.session);
   late final _roomAdmin = RoomAdmin(widget.session);
+  late final _recorder = Recorder(widget.session);
   late final _microphoneAdmin = MicrophoneAdmin(widget.session);
 
-  _Menu _selected = _Menu.transcription;
+  _Menu _selected = _Menu.rooms;
+
+  /// Before the last change of the details
+  bool _wasStaff = false;
 
   @override
   void initState() {
@@ -74,13 +81,26 @@ class _HomePageState extends State<HomePage> {
       if (_selected == _Menu.admin && !_me.isAdmin) {
         // Not an admin anymore
         _closeOthers();
-        _selected = _Menu.transcription;
+        _selected = _Menu.rooms;
       }
+      // They may be reading a transcription
+      if (_wasStaff && !_me.isStaff) _closeOthers();
+      _wasStaff = _me.isStaff;
     });
   }
 
   Widget _fragment(_Menu menu) => switch (menu) {
-    _Menu.transcription => const TranscriptionFragment(),
+    _Menu.rooms || _Menu.transcriptions when !_me.isStaff => Center(
+      child: _me.user == null
+          ? const CircularProgressIndicator()
+          : const Text('Only staff, doctors, and admins can see this'),
+    ),
+    // Stays up to date while another one is open, so it's there right away
+    _Menu.rooms => RoomsFragment(admin: _roomAdmin, recorder: _recorder),
+    _Menu.transcriptions => TranscriptionsFragment(
+      recorder: _recorder,
+      isOpen: _selected == _Menu.transcriptions,
+    ),
     _Menu.profile => ProfileFragment(session: widget.session, me: _me),
     // Only while it's open. The server doesn't send changes to other users, so
     // get them again every time, and nobody should keep listening to a microphone.
