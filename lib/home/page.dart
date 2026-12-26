@@ -6,6 +6,7 @@ import 'admin/fragment.dart';
 import 'admin/microphones/microphone_admin.dart';
 import 'admin/rooms/room_admin.dart';
 import 'admin/user_admin.dart';
+import 'admin/webhooks/webhook_admin.dart';
 import 'analysis/analyses.dart';
 import 'chat/chats.dart';
 import 'chat/fragment.dart';
@@ -50,6 +51,7 @@ class _HomePageState extends State<HomePage> {
   late final _me = MyDetails(widget.session);
   late final _userAdmin = UserAdmin(widget.session);
   late final _roomAdmin = RoomAdmin(widget.session);
+  late final _webhookAdmin = WebhookAdmin(widget.session);
   late final _recorder = Recorder(widget.session);
   late final _chats = Chats(widget.session, _me);
   late final _analyses = Analyses(widget.session, Trees(widget.session, _me));
@@ -136,6 +138,7 @@ class _HomePageState extends State<HomePage> {
               me: _me,
               userAdmin: _userAdmin,
               roomAdmin: _roomAdmin,
+              webhookAdmin: _webhookAdmin,
               microphoneAdmin: _microphoneAdmin,
               makePlayer: widget.makePlayer,
             )

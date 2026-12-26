@@ -62,6 +62,7 @@ This needs `protoc` on your `PATH`:
 | Admin, Users | Admins | Search for users in every state, add new ones, and open their page |
 | Admin, Rooms | Admins | Every room and its microphone. Add, edit, or delete them. |
 | Admin, Microphones | Admins | Every microphone server and its microphones. Add, edit, or delete servers, listen to a microphone, and change its settings. |
+| Admin, Webhooks | Admins | Every webhook, and when it was last called. View, add, edit, disable, or delete them. |
 | User | Whoever can search | Someone's details. Admins can also change their state, privileges, details, and password, and reset their password attempts. |
 
 Staff and doctors are allowed to search for users too, but only the Admin menu opens the search.
@@ -123,6 +124,13 @@ In the Admin menu. Click a room to change its name or microphone. A microphone c
 
 Deleting a room can't be undone.
 
+### Webhooks
+In the Admin menu. With a webhook, another program or a button on the wall can start, pause, or stop recording in a room. Pick the room and the action, and you get a URL. Everyone who has it can use it, so keep it secret.
+
+Click a webhook to see its URL, and if the last call worked. The switch disables it for a while, and calling it does nothing then. Editing one doesn't change its URL. Deleting it can't be undone, and a new one has another URL.
+
+If its room was deleted, it stops working until you pick another one.
+
 ### Microphone servers
 Click a server to change its name or URL. The URL needs the port of the microphone server, like `http://10.0.0.5:50051`. A new one shows as offline until the transcription server is connected to it, which tries again every 5 seconds.
 
@@ -152,6 +160,7 @@ Audio is never saved. About 120 ms is kept in memory, so it doesn't stutter. If 
 | `lib/home/live_list.dart` | A list that the server keeps up to date, like the rooms |
 | `lib/home/paged_list.dart` | A long list that gets more when you scroll down, like the transcriptions |
 | `lib/home/admin/rooms` | The rooms, and the popup to add or edit one |
+| `lib/home/admin/webhooks` | The webhooks, and the popups to view, add, or edit one |
 | `lib/home/admin/microphones` | The microphone servers and the popup to add or edit one, listening, and the settings of a microphone |
 | `lib/audio` | Playing live audio, and measuring how loud it is |
 | `lib/util` | Popups for requests, showing problems and dates, scrolling along, connecting, and secure storage |

@@ -9,6 +9,8 @@ import 'microphones/section.dart';
 import 'rooms/room_admin.dart';
 import 'rooms/section.dart';
 import 'user_admin.dart';
+import 'webhooks/section.dart';
+import 'webhooks/webhook_admin.dart';
 
 /// Tabs for everything that admins can manage
 class AdminFragment extends StatefulWidget {
@@ -19,6 +21,7 @@ class AdminFragment extends StatefulWidget {
     required this.userAdmin,
     required this.roomAdmin,
     required this.microphoneAdmin,
+    required this.webhookAdmin,
     required this.makePlayer,
   });
 
@@ -27,6 +30,7 @@ class AdminFragment extends StatefulWidget {
   final UserAdmin userAdmin;
   final RoomAdmin roomAdmin;
   final MicrophoneAdmin microphoneAdmin;
+  final WebhookAdmin webhookAdmin;
   final AudioPlayer Function() makePlayer;
 
   @override
@@ -35,7 +39,7 @@ class AdminFragment extends StatefulWidget {
 
 class _AdminFragmentState extends State<AdminFragment>
     with SingleTickerProviderStateMixin {
-  late final _tabs = TabController(length: 3, vsync: this)
+  late final _tabs = TabController(length: 4, vsync: this)
     ..addListener(() => setState(() {}));
 
   @override
@@ -50,10 +54,14 @@ class _AdminFragmentState extends State<AdminFragment>
       children: [
         TabBar(
           controller: _tabs,
+          // So the names fit on a phone
+          isScrollable: true,
+          tabAlignment: TabAlignment.center,
           tabs: const [
             Tab(text: 'Users'),
             Tab(text: 'Rooms'),
             Tab(text: 'Microphones'),
+            Tab(text: 'Webhooks'),
           ],
         ),
         // Not a TabBarView, that keeps the other tab until its animation is done.
@@ -69,9 +77,13 @@ class _AdminFragmentState extends State<AdminFragment>
               admin: widget.roomAdmin,
               microphoneAdmin: widget.microphoneAdmin,
             ),
-            _ => MicrophonesSection(
+            2 => MicrophonesSection(
               admin: widget.microphoneAdmin,
               makePlayer: widget.makePlayer,
+            ),
+            _ => WebhooksSection(
+              admin: widget.webhookAdmin,
+              roomAdmin: widget.roomAdmin,
             ),
           },
         ),
