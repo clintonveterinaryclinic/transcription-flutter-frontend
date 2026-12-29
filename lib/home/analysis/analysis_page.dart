@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../generated/cvc/transcription/analysis/v1/types.pb.dart';
 import '../../session.dart';
 import '../../util/format_date.dart';
+import '../../util/rich_clipboard.dart';
 import '../admin/confirm.dart';
 import '../trees/tree_lines.dart';
 import 'analyses.dart';
@@ -99,13 +100,17 @@ class _AnalysisPageState extends State<AnalysisPage> {
   ).show(context);
 
   Future<void> _copy() async {
-    await Clipboard.setData(
-      ClipboardData(text: toNotes(_live.analysis.questions)),
-    );
+    final questions = _live.analysis.questions;
+    var message = 'Answers copied';
+    try {
+      await copyRich(text: toNotes(questions), html: toHtmlTable(questions));
+    } on PlatformException {
+      message = 'Unable to copy the answers. Try again.';
+    }
     if (!mounted) return;
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
-      ..showSnackBar(const SnackBar(content: Text('Answers copied')));
+      ..showSnackBar(SnackBar(content: Text(message)));
   }
 
   /// If it's still going on, or why it isn't. Null if it's done.

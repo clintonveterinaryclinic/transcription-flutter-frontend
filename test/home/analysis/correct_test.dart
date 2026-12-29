@@ -7,6 +7,7 @@ import 'package:frontend/generated/cvc/transcription/util/problem.pb.dart';
 import 'package:frontend/home/analysis/analysis_page.dart';
 import 'package:frontend/home/analysis/answers.dart';
 import 'package:frontend/session.dart';
+import 'package:frontend/util/rich_clipboard.dart';
 
 import 'fake_analyses.dart';
 
@@ -320,13 +321,8 @@ void main() {
   testWidgets('copies corrected answers without unsure', (tester) async {
     String? copied;
     tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
-      SystemChannels.platform,
-      (call) async {
-        if (call.method == 'Clipboard.setData') {
-          copied = (call.arguments as Map)['text'] as String;
-        }
-        return null;
-      },
+      richClipboardChannel,
+      (call) async => copied = (call.arguments as Map)['text'] as String,
     );
     await open(
       tester,

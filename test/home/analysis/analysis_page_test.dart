@@ -7,6 +7,7 @@ import 'package:frontend/generated/cvc/transcription/analysis/v1/types.pb.dart';
 import 'package:frontend/home/analysis/analysis_page.dart';
 import 'package:frontend/home/analysis/answers.dart';
 import 'package:frontend/session.dart';
+import 'package:frontend/util/rich_clipboard.dart';
 
 import 'fake_analyses.dart';
 
@@ -76,31 +77,94 @@ void main() {
     expect(find.textContaining('only 45% sure'), findsOneWidget);
   });
 
+  void onCopy(WidgetTester tester, Object? Function(Map copied) copy) =>
+      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        richClipboardChannel,
+        (call) async => copy(call.arguments as Map),
+      );
+
   testWidgets('copies the answers for the notes', (tester) async {
-    String? copied;
-    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
-      SystemChannels.platform,
-      (call) async {
-        if (call.method == 'Clipboard.setData') {
-          copied = (call.arguments as Map)['text'] as String;
-        }
-        return null;
-      },
-    );
+    Map? copied;
+    onCopy(tester, (it) => copied = it);
     await open(tester);
     await receive(tester, makeAnalysis(questions: questions));
     await tester.tap(find.text('Copy answers'));
     await tester.pumpAndSettle();
-    expect(
-      copied,
-      'Heartbeat? Fast (unsure)\n'
-      '  Rate: 120\n'
-      '    or more\n'
-      'Eating? Yes\n'
-      'Teeth? Not mentioned',
-    );
+    expect(copied, {
+      'text':
+          'Heartbeat? Fast (unsure)\n'
+          '  Rate: 120\n'
+          '    or more\n'
+          'Eating? Yes\n'
+          'Teeth? Not mentioned',
+      'html': toHtmlTable(questions),
+    });
     expect(find.text('Answers copied'), findsOneWidget);
     expect(toNotes([question('Rate?')]), 'Rate? Not answered');
+  });
+
+  testWidgets('says when copying doesn\'t work', (tester) async {
+    onCopy(tester, (_) => throw PlatformException(code: 'clipboard'));
+    await open(tester);
+    await receive(tester, makeAnalysis(questions: questions));
+    await tester.tap(find.text('Copy answers'));
+    await tester.pumpAndSettle();
+    expect(find.text('Answers copied'), findsNothing);
+    expect(find.textContaining('Unable to copy'), findsOneWidget);
+  });
+
+  group('the table', () {
+    /// The text of the cells in every row
+    List<List<String>> rowsOf(List<AnsweredQuestion> questions) => [
+      for (final row in RegExp(
+        '<tr>(.*?)</tr>',
+      ).allMatches(toHtmlTable(questions)))
+        [
+          for (final cell in RegExp(
+            '<td valign="top">(.*?)</td>',
+          ).allMatches(row[1]!))
+            cell[1]!,
+        ],
+    ];
+
+    test('has two questions on a row, with what follows in the answer', () {
+      expect(rowsOf(questions), [
+        [
+          'Heartbeat?',
+          'Fast (unsure)<br>Rate: 120<br>&nbsp;&nbsp;or more',
+          'Eating?',
+          'Yes',
+        ],
+        ['Teeth?', 'Not mentioned', '', ''],
+      ]);
+      expect(rowsOf([...questions, question('Ears')]).last, [
+        'Teeth?',
+        'Not mentioned',
+        'Ears',
+        'Not answered',
+      ]);
+    });
+
+    test('indents what follows a question that follows another', () {
+      expect(
+        rowsOf([
+          question('Heartbeat?', answer: Answer(option: 'Fast')),
+          question('Regular?', depth: 1, answer: Answer(option: 'No')),
+          question('Since', depth: 2, answer: Answer(text: 'May\nor June')),
+        ]).single[1],
+        'Fast<br>Regular? No<br>&nbsp;&nbsp;Since: May'
+        '<br>&nbsp;&nbsp;&nbsp;&nbsp;or June',
+      );
+    });
+
+    test('shows text as it is', () {
+      expect(
+        rowsOf([
+          question('Weight <5 kg?', answer: Answer(text: '<b>4</b> & "ok"')),
+        ]).single.take(2),
+        ['Weight &lt;5 kg?', '&lt;b&gt;4&lt;/b&gt; &amp; "ok"'],
+      );
+    });
   });
 
   testWidgets('says why it doesn\'t go on, and tries again', (tester) async {

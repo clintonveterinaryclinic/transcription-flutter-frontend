@@ -110,7 +110,7 @@ The answers show up as they come in, and questions that follow an answer are add
 
 **Answers can be wrong**, so check them with the transcription. If the AI is less than 60% sure of an answer, it says **Unsure**. Click that to see how sure it is, or point at it. Something that wasn't said is **Not mentioned**.
 
-**Copy answers** copies all of them as plain text, to paste into the notes. The unsure ones say so there too. It doesn't work while the AI is still going, because then there are answers missing.
+**Copy answers** copies all of them as a table, to paste into the notes. Every row has two questions with their answers, and questions that follow an answer are in the same cell as that answer. In an editor that only takes plain text, you get a line for every question instead. That's also what is copied on iOS and macOS. The unsure ones say so there too. It doesn't work while the AI is still going, because then there are answers missing.
 
 Doctors and up can **correct** an answer: click the question, or go to it with Tab and press Enter. Pick another option, type the answer, or pick **Not mentioned**, and save it with the button or Enter. This also works for a question without an answer, and while the AI is still going. If an unsure answer is right, save it without changing it. A corrected answer says who did it, and isn't unsure anymore.
 
@@ -189,7 +189,7 @@ Audio is never saved. About 120 ms is kept in memory, so it doesn't stutter. If 
 | `lib/home/admin/sessions` | The sessions of every user |
 | `lib/home/admin/microphones` | The microphone servers and the popup to add or edit one, listening, and the settings of a microphone |
 | `lib/audio` | Playing live audio, and measuring how loud it is |
-| `lib/util` | Popups for requests, showing problems and dates, scrolling along, connecting, and secure storage |
+| `lib/util` | Popups for requests, showing problems and dates, copying tables, scrolling along, connecting, and secure storage |
 | `lib/generated` | Generated from the protos. Not committed, don't edit it. |
 
 ### Making a request
