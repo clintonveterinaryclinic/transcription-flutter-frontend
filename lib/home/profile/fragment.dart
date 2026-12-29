@@ -6,19 +6,22 @@ import '../../session.dart';
 import '../../util/request_dialog.dart';
 import '../api_keys/api_keys.dart';
 import '../my_details.dart';
+import '../sessions/sessions.dart';
 import '../trees/trees.dart';
 import '../trees/trees_page.dart';
 import '../users/edit_dialog.dart';
 import '../users/user_details.dart';
 import 'api_keys.dart';
+import 'sessions.dart';
 
-/// Details and API keys of the logged in user, and logging out
+/// Details, API keys and sessions of the logged in user, and logging out
 class ProfileFragment extends StatefulWidget {
   const ProfileFragment({
     super.key,
     required this.session,
     required this.me,
     required this.apiKeys,
+    required this.sessions,
     required this.isOpen,
   });
 
@@ -27,8 +30,10 @@ class ProfileFragment extends StatefulWidget {
 
   /// Only their own ones
   final ApiKeys apiKeys;
+  final MySessions sessions;
 
-  /// If this menu is selected. The API keys are only kept up to date while it is.
+  /// If this menu is selected. The API keys and sessions are only kept up to date while it
+  /// is.
   final bool isOpen;
 
   @override
@@ -118,11 +123,16 @@ class _ProfileFragmentState extends State<ProfileFragment> {
                     icon: const Icon(Icons.account_tree_outlined),
                     label: const Text('Question trees'),
                   ),
-                  if (widget.isOpen)
+                  if (widget.isOpen) ...[
                     MyApiKeys(
                       requests: widget.apiKeys,
                       isDisconnectedShown: widget.me.isDisconnected,
                     ),
+                    MySessionsSection(
+                      requests: widget.sessions,
+                      isDisconnectedShown: widget.me.isDisconnected,
+                    ),
+                  ],
                 ] else if (!widget.me.isDisconnected)
                   const Center(child: CircularProgressIndicator()),
                 // Always there, so you can log out without a connection

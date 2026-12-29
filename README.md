@@ -57,13 +57,14 @@ This needs `protoc` on your `PATH`:
 | Rooms | Staff and up | Every room. Start, pause and stop recording in it, and read what is said. |
 | Transcriptions | Staff and up | Everything that was recorded, newest first. Open one to analyze it, or to ask the AI about it. Doctors and up can correct the answers. |
 | Chats | Staff and up | Your chats with the AI about transcriptions, the last used first. Admins can also see the ones of everyone. |
-| Profile | Everyone | Your details, which update by themselves. Edit them, tell the AI about yourself, open the question trees, manage your API keys, or log out. |
+| Profile | Everyone | Your details, which update by themselves. Edit them, tell the AI about yourself, open the question trees, manage your API keys, or log out, here or on another device. |
 | Question trees | Everyone | The question trees of everyone, your favorites and your own first. Doctors and up can add, copy, edit, and delete them. |
 | Admin, Users | Admins | Search for users in every state, add new ones, and open their page |
 | Admin, Rooms | Admins | Every room and its microphone. Add, edit, or delete them. |
 | Admin, Microphones | Admins | Every microphone server and its microphones. Add, edit, or delete servers, listen to a microphone, and change its settings. |
 | Admin, Webhooks | Admins | Every webhook, and when it was last called. View, add, edit, disable, or delete them. |
 | Admin, API keys | Admins | The API keys of every user, and whose they are. Pause, resume, or delete them. |
+| Admin, Sessions | Admins | Where every user is logged in, grouped by user. Log out one device or a whole user. |
 | User | Whoever can search | Someone's details. Admins can also change their state, privileges, details, and password, and reset their password attempts. |
 
 Staff and doctors are allowed to search for users too, but only the Admin menu opens the search.
@@ -81,6 +82,10 @@ Without `https://`, passwords and session tokens aren't encrypted. Only do that 
 
 ### Sessions
 The server and session token are saved, so you stay logged in after closing the app. If the server ends the session, for example because an admin disabled you, the app goes back to the login page right away. If the connection is lost, it tries again every 5 seconds.
+
+**Sessions** at the bottom of the profile shows every device where you're logged in, and when that expires. You can log out one of them, or everywhere. The server limits how many you can have. If you can't log in because of that, log out on a device that you don't use anymore, or ask an admin.
+
+Admins can see and end the sessions of everyone in the Admin menu, also the ones of other admins. The device goes back to the login page right away. They can log in again, and their API keys still work. To stop that too, disable the user.
 
 ### Recording
 Start recording in the Rooms menu. The server does it, so it goes on when you close the app, and everyone sees it. Anyone can pause or stop what someone else started.
@@ -170,8 +175,9 @@ Audio is never saved. About 120 ms is kept in memory, so it doesn't stutter. If 
 | `lib/home/transcription` | The requests and buttons for recording, a transcription, and the list of them |
 | `lib/home/chat` | The requests for chats, a chat, and the list of them |
 | `lib/home/analysis` | The requests for analyses, the menu to pick a question tree, the page with the answers, and the popup to correct one |
-| `lib/home/profile` | Your details and your own API keys |
+| `lib/home/profile` | Your details, and your own API keys and sessions |
 | `lib/home/api_keys` | The requests for API keys, what both lists of them can do, and the popup to create one |
+| `lib/home/sessions` | The requests for sessions, and what both lists of them can do |
 | `lib/home/trees` | The requests for question trees, the list of them, and the page to edit one |
 | `lib/home/users` | Searching for users, and showing one |
 | `lib/home/admin` | What only admins can do. `fragment.dart` has the tabs. |
@@ -180,6 +186,7 @@ Audio is never saved. About 120 ms is kept in memory, so it doesn't stutter. If 
 | `lib/home/admin/rooms` | The rooms, and the popup to add or edit one |
 | `lib/home/admin/webhooks` | The webhooks, and the popups to view, add, or edit one |
 | `lib/home/admin/api_keys` | The API keys of every user |
+| `lib/home/admin/sessions` | The sessions of every user |
 | `lib/home/admin/microphones` | The microphone servers and the popup to add or edit one, listening, and the settings of a microphone |
 | `lib/audio` | Playing live audio, and measuring how loud it is |
 | `lib/util` | Popups for requests, showing problems and dates, scrolling along, connecting, and secure storage |

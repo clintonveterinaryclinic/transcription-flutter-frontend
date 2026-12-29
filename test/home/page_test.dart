@@ -8,6 +8,9 @@ import 'package:frontend/generated/cvc/transcription/analysis/v1/analysis.pb.dar
 import 'package:frontend/generated/cvc/transcription/analysis/v1/types.pb.dart';
 import 'package:frontend/generated/cvc/transcription/apikey/v1/apikey.pb.dart';
 import 'package:frontend/generated/cvc/transcription/apikey/v1/types.pb.dart';
+import 'package:frontend/generated/cvc/transcription/auth/v1/auth.pb.dart';
+import 'package:frontend/generated/cvc/transcription/auth/v1/types.pb.dart'
+    as auth;
 import 'package:frontend/generated/cvc/transcription/microphone/v1/microphone.pb.dart';
 import 'package:frontend/generated/cvc/transcription/microphone/v1/types.pb.dart';
 import 'package:frontend/generated/cvc/transcription/room/v1/room.pb.dart';
@@ -76,6 +79,9 @@ class FakeSession extends Session {
     const (WatchRoomsResponse) => _watchRooms(),
     const (WatchTreesResponse) => trees.stream,
     const (WatchApiKeysResponse) => _watchApiKeys(),
+    const (GetSessionsResponse) => _watchMySessions(),
+    const (WatchAllSessionsResponse) =>
+      (allSessions = StreamController()).stream,
     const (WatchTranscriptionResponse) => transcription.stream,
     const (WatchAnalysisResponse) => analysis.stream,
     _ => microphoneServers.stream,
@@ -85,6 +91,15 @@ class FakeSession extends Session {
   Stream<WatchRoomsResponse> _watchRooms() {
     rooms.add(StreamController()..add(WatchRoomsResponse()));
     return rooms.last.stream;
+  }
+
+  /// The last time that someone watched them. There are none, until the test sends them.
+  StreamController<GetSessionsResponse>? mySessions;
+  StreamController<WatchAllSessionsResponse>? allSessions;
+
+  Stream<GetSessionsResponse> _watchMySessions() {
+    mySessions = StreamController()..add(GetSessionsResponse());
+    return mySessions!.stream;
   }
 
   final apiKeys = <StreamController<WatchApiKeysResponse>>[];
@@ -474,6 +489,60 @@ void main() {
       expect(find.text(disconnected), findsOneWidget);
       await tester.pump(const Duration(seconds: 5));
     });
+  });
+
+  testWidgets(
+    'everyone has their own sessions in the profile, only while it is '
+    'open',
+    (tester) async {
+      await tester.pumpWidget(MaterialApp(home: HomePage(session: session)));
+      session.watches.single.add(User(privileges: Privileges.NONE));
+      await tester.pumpAndSettle();
+      expect(session.mySessions, isNull);
+
+      await tester.tap(menu('Profile'));
+      await tester.pump();
+      session.mySessions!.add(
+        GetSessionsResponse(sessions: [auth.Session(device: 'Front desk')]),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Front desk'), findsOneWidget);
+      expect(session.allSessions, isNull);
+
+      await tester.tap(menu('Rooms'));
+      await tester.pumpAndSettle();
+      expect(session.mySessions!.hasListener, isFalse);
+    },
+  );
+
+  testWidgets('admins have the sessions of everyone', (tester) async {
+    await tester.pumpWidget(MaterialApp(home: HomePage(session: session)));
+    session.watches.single.add(User(privileges: Privileges.ADMIN));
+    await tester.pumpAndSettle();
+    await tester.tap(menu('Admin'));
+    await tester.pumpAndSettle();
+    final tab = find.widgetWithText(Tab, 'Sessions');
+    await tester.ensureVisible(tab);
+    await tester.pumpAndSettle();
+    await tester.tap(tab);
+    await tester.pump();
+    session.allSessions!.add(
+      WatchAllSessionsResponse(
+        users: [
+          auth.UserSessions(
+            username: 'neo',
+            sessions: [auth.Session(device: 'Front desk')],
+          ),
+        ],
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Front desk'), findsOneWidget);
+
+    session.watches.single.add(User(privileges: Privileges.DOCTOR));
+    await tester.pumpAndSettle();
+    expect(find.text('Front desk'), findsNothing);
+    expect(session.allSessions!.hasListener, isFalse);
   });
 
   group('listening to a microphone stops when', () {
